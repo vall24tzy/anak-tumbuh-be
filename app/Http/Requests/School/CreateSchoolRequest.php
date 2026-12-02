@@ -18,6 +18,9 @@ class CreateSchoolRequest extends FormRequest
             // F-11: unique di aplikasi; constraint DB (schools_name_unique) menjaga balapan, lihat SchoolService::store().
             'name'    => ['required', 'string', 'max:150', 'unique:schools,name'],
             'address' => ['nullable', 'string'],
+            // FEAT-SCHOOL-001 (DF-06): opsional, teks bebas; "" menjadi null (ConvertEmptyStringsToNull).
+            'kecamatan' => ['nullable', 'string', 'max:100'],
+            'kabupaten' => ['nullable', 'string', 'max:100'],
             'logo'    => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
         ];
     }

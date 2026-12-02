@@ -101,9 +101,14 @@ class SchoolService
     }
 
     /**
-     * INTEG-SCHOOL-001 (D-09 FINAL, Matrix #65): ubah nama sekolah, Super Admin saja (guard ganda di
+     * INTEG-SCHOOL-001 (D-09 FINAL, Matrix #65): ubah data sekolah, Super Admin saja (guard ganda di
      * sini selain middleware, pola store()). Super Admin global -> tidak ada kasus lintas sekolah; id
-     * tidak ada -> 404 (D-02). Hanya `name` yang sampai ke sini (UpdateSchoolRequest menolak sisanya).
+     * tidak ada -> 404 (D-02). Hanya `name`, `kecamatan`, `kabupaten` yang bisa sampai ke sini
+     * (UpdateSchoolRequest menolak sisanya) dan HANYA field yang dikirim yang diubah (FEAT-SCHOOL-001).
+     *
+     * TERTUNDA (menunggu FEAT-AUDIT-001): audit `school_kecamatan_update` dan `school_kabupaten_update`
+     * (satu baris per field yang berubah, dengan entity_type='school' dan entity_id). Sampai itu selesai,
+     * perubahan kecamatan/kabupaten BELUM menulis baris audit; hanya `school_name_update` yang tetap seperti semula.
      *
      * D-03 FINAL: aksi dicatat ke audit_logs lewat AuditLogService. D-15 FINAL: action `school_name_update`,
      * target_user_id null (D-03, F-31). D-14 FINAL: dicatat hanya bila nama BENAR-BENAR berubah; "sama" =
@@ -125,9 +130,16 @@ class SchoolService
             throw new HttpException(404, 'Sekolah tidak ditemukan');
         }
 
-        $school->name = $data['name'];
+        foreach (['name', 'kecamatan', 'kabupaten'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $school->{$field} = $data[$field];
+            }
+        }
 
-        if (!$school->isDirty('name')) {
+        $nameChanged = $school->isDirty('name');
+
+        // Tidak ada field yang berubah (nilai sama setelah normalisasi): no-op, 200 tanpa penulisan.
+        if (!$school->isDirty()) {
             return $school;
         }
 
@@ -138,7 +150,10 @@ class SchoolService
             ]),
         ]);
 
-        $this->auditLog->record($actor, 'school_name_update');
+        // D-14: audit nama hanya bila name benar-benar berubah (perubahan kecamatan/kabupaten saja tidak menulisnya).
+        if ($nameChanged) {
+            $this->auditLog->record($actor, 'school_name_update');
+        }
 
         return $school->fresh();
     }
