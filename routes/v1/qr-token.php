@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\V1\Student\QrCardController;
 use App\Http\Controllers\V1\Student\QrTokenController;
 use Illuminate\Support\Facades\Route;
 
@@ -9,3 +10,11 @@ use Illuminate\Support\Facades\Route;
 // routes/v1/student-lifecycle.php untuk /rombels/{id}/bulk-graduate.
 Route::middleware(['jwt', 'role:teacher'])
     ->post('qr-tokens/{studentId}/regenerate', [QrTokenController::class, 'regenerate']);
+
+// FEAT-QR-001 (DF-07, Matrix #70): kartu QR sekelas. Teacher own active rombel saja.
+// Urutan middleware WAJIB jwt -> role -> throttle khusus: `throttle.qr-cards` BUKAN `throttle:` bawaan
+// (yang berjalan sebelum jwt/role sehingga kuncinya jatuh ke satu bucket `anon`).
+// Tidak bentrok dengan routes/v1/rombel.php dan routes/v1/student-lifecycle.php (sufiks /qr-cards berbeda).
+Route::middleware(['jwt', 'role:teacher', 'throttle.qr-cards'])
+    ->whereNumber('rombel_id')
+    ->post('rombels/{rombel_id}/qr-cards', [QrCardController::class, 'store']);
