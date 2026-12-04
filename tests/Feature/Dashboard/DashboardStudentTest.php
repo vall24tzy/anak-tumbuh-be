@@ -140,7 +140,8 @@ class DashboardStudentTest extends TestCase
         $data = $response->json('data');
 
         // INTEG-ME-001 (Matrix #67): `rombel` dan `photo` ditambahkan DI AKHIR; empat field lama tetap urutannya.
-        $this->assertSame(['wali_kelas', 'habit_summary_today', 'poin', 'gamification_level', 'rombel', 'photo'], array_keys($data));
+        // FEAT-PREM-001 (addendum Premium bagian 2): `is_premium` dan `premium_until` ditambahkan DI AKHIR (sesudah rombel, photo).
+        $this->assertSame(['wali_kelas', 'habit_summary_today', 'poin', 'gamification_level', 'rombel', 'photo', 'is_premium', 'premium_until'], array_keys($data));
 
         $this->assertSame(['id' => $teacher->id, 'name' => $teacher->fullname], $data['wali_kelas']);
 
@@ -168,7 +169,8 @@ class DashboardStudentTest extends TestCase
         $data = $response->json('data');
 
         // INTEG-ME-001 (Matrix #67): `rombel` dan `photo` ditambahkan DI AKHIR; empat field lama tetap urutannya.
-        $this->assertSame(['wali_kelas', 'habit_summary_today', 'poin', 'gamification_level', 'rombel', 'photo'], array_keys($data));
+        // FEAT-PREM-001 (addendum Premium bagian 2): `is_premium` dan `premium_until` ditambahkan DI AKHIR (sesudah rombel, photo).
+        $this->assertSame(['wali_kelas', 'habit_summary_today', 'poin', 'gamification_level', 'rombel', 'photo', 'is_premium', 'premium_until'], array_keys($data));
         $this->assertNull($data['wali_kelas']);
         $this->assertNull($data['rombel']); // INTEG-ME-001: tanpa assignment aktif -> rombel null
         $this->assertSame(100, $data['poin']);
