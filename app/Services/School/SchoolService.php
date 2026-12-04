@@ -124,7 +124,7 @@ class SchoolService
         $actor = $this->currentUser();
 
         if (!$this->isSuperAdmin($actor)) {
-            throw new HttpException(403, 'Hanya Super Admin yang boleh mengubah nama sekolah');
+            throw new HttpException(403, 'Hanya Super Admin yang boleh mengubah data sekolah');
         }
 
         $school = School::find($id);

@@ -6,7 +6,7 @@ Status: implementasi Orang 1, 2 Des 2026. Dasar: SoT-Amendment-FEAT DF-06 dan ba
 
 Migration `2026_12_02_100000_add_kecamatan_kabupaten_to_schools_table`: `schools.kecamatan` dan `schools.kabupaten`, masing-masing `varchar(100)` nullable, tanpa bawaan, tanpa indeks. `down()` menghapus keduanya. Sekolah yang sudah ada bernilai NULL. `premium_until` (FEAT-PREM-001) dan perubahan `audit_logs` (FEAT-AUDIT-001) bukan bagian migration ini.
 
-`School::$fillable` ditambah `kecamatan` dan `kabupaten` (keputusan FINAL per errata 9f9334, bagian 1): `SchoolService::store()` memakai `School::create($data)`, jadi tanpa penambahan ini nilainya dibuang diam-diam. `premium_until` tidak boleh masuk `$fillable`.
+`School::$fillable` ditambah `kecamatan` dan `kabupaten` (keputusan FINAL per `DB-Design-v1.5-Errata-FEAT.md` bagian 1): `SchoolService::store()` memakai `School::create($data)`, jadi tanpa penambahan ini nilainya dibuang diam-diam. `premium_until` tidak boleh masuk `$fillable`.
 
 ## 2. Perilaku endpoint
 
@@ -21,6 +21,7 @@ Aturan PATCH:
 - `{ "kecamatan": null }`, `{ "kabupaten": null }`, dan `""` (diubah middleware menjadi null) menghapus nilai dan berhasil 200.
 - "Minimal salah satu" memakai `array_key_exists` pada input lewat `withValidator`, **bukan** `required_without`, karena validator Laravel menganggap `null` sebagai "tidak ada" sehingga request hapus-nilai akan ditolak.
 - Nilai sama dengan nilai tersimpan: 200 tanpa penulisan. Audit `school_name_update` tetap hanya ditulis bila `name` benar-benar berubah.
+- Pesan: sukses PATCH "Data sekolah berhasil diubah"; 403 service "Hanya Super Admin yang boleh mengubah data sekolah" (hanya teks, kontrak tidak berubah; tidak ada test atau dokumen yang mengunci teks lama).
 - Respons PATCH tidak memuat `premium_until`; urutan akhir yang ditetapkan addendum adalah `kecamatan`, `kabupaten`, `premium_until` (yang terakhir ditambahkan FEAT-PREM-001).
 
 ## 3. Audit kecamatan dan kabupaten (bagian audit; bergantung pada FEAT-AUDIT-001)
@@ -46,3 +47,5 @@ Aturan:
 Migration dijalankan lewat koneksi langsung (`DB_DIRECT_URL`) sebelum deploy kode. Kolom nullable, sehingga kode lama tetap berjalan selama jeda. Jalan mundur: kode lama mengabaikan kolom baru.
 
 Urutan rilis tambahan untuk bagian audit: migration FEAT-AUDIT-001 (kolom `entity_type`/`entity_id` pada `audit_logs`) harus jalan SEBELUM deploy kode ini. Guard `Schema::hasTable` pada `AuditLogService` tidak mengecek kolom, jadi kode ini pada tabel tanpa kolom itu gagal menulis audit wilayah secara diam-diam (peringatan di log, non-blocking). Production/Preview Supabase: migrasi lewat session pooler 5432 (`DB_DIRECT_URL`).
+
+Catatan runbook (review silang F-3): migration FEAT-SCHOOL-001 (`2026_12_02_100000_add_kecamatan_kabupaten_to_schools_table`) dan migration FEAT-AUDIT-001 (`2026_12_02_100000_add_entity_columns_to_audit_logs_table`) berawalan tanggal sama tetapi namanya berbeda dan tabelnya berbeda; keduanya berjalan menurut urutan nama berkas dan tidak saling bergantung. **Kedua** migration harus jalan SEBELUM deploy kode.
