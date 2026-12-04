@@ -1,6 +1,6 @@
 # FEAT-AUDIT-001 — Log
 
-**Status:** Kode dan test dijalankan 3 Des 2026. Menunggu review silang Orang 1. Merge menunggu tanda tangan SoT-Amendment-FEAT bagian 5 sampai 7 dan keputusan cabang di FEAT-RELEASE-001.**Jangan di-merge sebelum Orang 1 membalas FEAT-DOC-001 "temuan tertutup".**
+**Status:** kode dan test sudah **dijalankan** (4 Des 2026): filter 8 test lulus dan suite penuh 703 test, 0 gagal; review silang Orang 1: **OK** (commit `5a1eba3`, tanpa temuan yang menahan). Merge oleh Pemilik menunggu tanda tangan bagian 5 sampai 7 `SoT-Amendment-FEAT-DF01-DF22.md`; urutan merge yang disepakati: FEAT-AUDIT-001 pertama, lalu FEAT-SCHOOL-001 (lengkap dengan audit), FEAT-QR-001, FEAT-PREM-001.
 **PIC:** Orang 2 · **Reviewer:** Orang 1 · **Dasar:** `SoT-Amendment-FEAT-DF01-DF22.md` bagian 6 (K-3), `DB-Design-v1.5-Errata-FEAT.md` bagian 4, F-31, D-14, D-16
 
 ## Ringkasan
@@ -19,11 +19,13 @@
 - `docs/team-log/FEAT-AUDIT-001.md`
 
 ## Hasil uji
-PHP 8.3.30; PostgreSQL uji port 5434, database anak_tumbuh_feat_audit; filter AuditLogEntityColumnsTest = 8 lulus (23 assertion); suite penuh = 703 tes, 0 gagal, 698 warnings, 5 passed (4347 assertions); label warning berasal dari .env yang memang tidak ada.
-**Belum ada.** Yang wajib dijalankan sebelum dikirim ke reviewer (lampirkan hasil lengkap):
 
-1. `php artisan test` penuh (semua test lama harus tetap hijau; khususnya `AuditLogNullableTargetTest`, test password reset/QR/school/teacher yang menulis audit, dan `FrameworkAdvisoryGuardTest`).
-2. `php artisan test --filter=AuditLogEntityColumnsTest`.
+Lingkungan hasil Pemilik: PHP 8.3.30 (ZTS, Windows); PostgreSQL uji lokal port 5434; database uji khusus `anak_tumbuh_feat_audit` (bukan Supabase); tanpa `.env` (label "warning" pada tiap test berasal dari PHP yang mencoba membuka `.env` yang memang tidak ada; yang menentukan adalah 0 failed).
+
+1. `php artisan test --filter=AuditLogEntityColumnsTest`: **8 test lulus** (`8 warnings (23 assertions)`). Putaran pertama gagal semua (0 assertion) karena koneksi default Laravel tanpa `.env` adalah sqlite (`DB_CONNECTION` belum diatur ke `pgsql`); itu masalah sesi uji, bukan kode, dan hilang setelah `DB_CONNECTION=pgsql` diatur.
+2. `php artisan test` penuh: **703 test, 0 gagal** (`698 warnings, 5 passed (4347 assertions)`, 155,5 detik). Angka ini = dasar 695 + 8 test baru; assertion 4324 + 23.
+3. Hasil Orang 1 (mesin dan lingkungan sendiri): 703 passed, 4347 assertions.
+4. Test lama yang ditandai khusus ikut lulus: `AuditLogNullableTargetTest`, test password reset, QR, sekolah, guru, dan `FrameworkAdvisoryGuardTest`.
 
 Catatan test: `record_tidak_melempar_bila_penulisan_gagal` sengaja tidak menjalankan query sesudah INSERT yang gagal, karena di dalam transaksi PostgreSQL (`RefreshDatabase`) transaksi menjadi aborted. Ini bukti perilaku yang sama yang menjadi alasan audit kartu QR sekelas ditulis setelah commit.
 

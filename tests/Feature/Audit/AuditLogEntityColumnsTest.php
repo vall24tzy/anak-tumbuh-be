@@ -14,8 +14,6 @@ use Tests\TestCase;
 // FEAT-AUDIT-001 (K-3, keputusan Pemilik 2 Des 2026; DB-Design-v1.5-Errata-FEAT §4): audit_logs mendapat
 // entity_type dan entity_id (nullable) agar perubahan rombel/sekolah tertelusur per entitas.
 // Pola test skema mengikuti F-31 (AuditLogNullableTargetTest).
-//
-// STATUS EKSEKUSI: ditulis di sandbox tanpa PHP/PostgreSQL; belum dijalankan. Jalankan `php artisan test`.
 
 class AuditLogEntityColumnsTest extends TestCase
 {
