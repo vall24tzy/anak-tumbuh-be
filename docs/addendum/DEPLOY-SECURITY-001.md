@@ -59,7 +59,7 @@ Tidak ada rilis `laravel/framework` 11.x yang memperbaikinya; versi perbaikan ha
 
 | # | Advisory | Judul | Tingkat | Versi perbaikan | Keterjangkauan dan penjaga |
 |---|---|---|---|---|---|
-| 16 | CVE-2026-128083 (GHSA-63hm-g96r-2m2q), dilaporkan 13 Nov 2026 | Task Output Injection pada proses `Concurrency` | rendah | 12.71.0, 13.40.0 | Tidak ada pemakaian `Concurrency` di `app/`, `routes/`, `bootstrap/` (pencarian statis); dijaga `ConcurrencyExposureGuardTest` (DEPLOY-SECURITY-002). Hanya judul advisory yang dibaca. |
+| 16 | CVE-2026-128083 (GHSA-63hm-g96r-2m2q), dilaporkan 13 Nov 2026 | Task Output Injection pada proses `Concurrency` | rendah | 12.71.0, 13.40.0 | Tidak ada pemakaian `Concurrency` di `app/`, `routes/`, `bootstrap/` (pencarian statis); dijaga `ConcurrencyExposureGuardTest` (DEPLOY-SECURITY-002; tes hanya memindai `app/` dan `routes/`, bukan `bootstrap/`). Hanya judul advisory yang dibaca. |
 | 17 | CVE-2026-102279 (GHSA-jh5r-qr3c-85q8) | XSS pada informasi halaman debug | rendah | 12.69.0, 13.30.0 | Hanya terjadi saat debug aktif. **`APP_DEBUG=false` wajib** di Preview dan produksi (default `config/app.php` false; `ErrorDisclosureTest`). |
 | 18 | GHSA-crmm-hgp2-wgrp | Temporary Signed URL Path Confusion | sedang | 12.61.1, 13.12.0 | Aplikasi tidak memakai signed URL; dijaga `FrameworkAdvisoryGuardTest`. |
 | 19 dan 20 | GHSA-5vg9-5847-vvmq (juga CVE-2026-48019; satu isu, dua entri) | Injeksi CRLF pada aturan validasi `email` bawaan | tinggi | 12.60.0, 13.10.0 | Aplikasi tidak mengirim email dan tidak memakai aturan `email`; dijaga `MailExposureGuardTest`. `symfony/mime` yang ikut diperbaiki (item 12) menutup sisi MIME. |
