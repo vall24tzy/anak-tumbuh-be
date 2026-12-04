@@ -1,6 +1,6 @@
 # FEAT-SCHOOL-001 (bagian non-audit) — Log
 
-**Status:** kode, test, dan dokumen selesai ditulis; menunggu review silang Orang 2. Bagian audit **belum dikerjakan** (menunggu FEAT-AUDIT-001), jadi task ini belum DONE. **PIC:** Orang 1 · **Tanggal:** 2 Des 2026 · **Cabang:** `deploy/feat-school-001`.
+**Status:** kode, test, dan dokumen selesai ditulis; menunggu review silang Orang 2. Bagian audit dikerjakan terpisah di cabang `deploy/feat-school-001-audit` (`docs/team-log/FEAT-SCHOOL-001-audit.md`); task ini DONE setelah kedua bagian direview dan di-merge. **PIC:** Orang 1 · **Tanggal:** 2 Des 2026 · **Cabang:** `deploy/feat-school-001`.
 
 ## Dikerjakan
 Menambah kolom `kecamatan` dan `kabupaten` pada sekolah, diisi dan diubah Super Admin. Migration baru membuat dua kolom varchar(100) nullable. `POST /schools` menyimpan keduanya, `PATCH /schools/{id}` menerima `name`, `kecamatan`, dan `kabupaten` (minimal satu, hanya yang dikirim yang berubah, `null` atau `""` menghapus nilai), dan `SchoolResource` menampilkan keduanya di akhir objek. Model `School` diubah agar kedua kolom masuk `$fillable`, kalau tidak nilai dari POST terbuang tanpa galat. `premium_until` dan audit tidak disentuh.
@@ -20,15 +20,11 @@ Dijalankan di sandbox (PHP 8.3.6, PostgreSQL 16, `vendor/` dari `composer.lock`)
 - Migration up, down, lalu up lagi: kolom ada, hilang, ada lagi.
 - Suite penuh: kode asli (tanpa perubahan ini) 8 gagal, 687 lulus; dengan perubahan ini 8 gagal yang sama persis, 710 lulus (selisih tepat 23 test baru). Kedelapan yang gagal ada di `Deploy\TrustedProxies*Test` dan `Security\EnforceHttpsTest`, gagal juga pada kode asli di sandbox (kemungkinan karena `.env` sandbox), dan hijau di lokal Orang 1 pada baseline sebelumnya. Belum dijalankan di lokal Orang 1.
 
-## Belum dikerjakan: test audit yang TERTUNDA (FEAT-AUDIT-001)
-- `school_kecamatan_update` dan `school_kabupaten_update` hanya ditulis saat nilai berubah; nilai sama (setelah normalisasi) tanpa baris audit.
-- Satu baris per field yang berubah (dua field berubah, dua baris).
-- Kedua action mengisi `entity_type = 'school'` dan `entity_id` = id sekolah yang benar, `actor_user_id` = Super Admin, `target_user_id` null.
-- `school_name_update` tetap tanpa `entity_*`.
-- Request gagal (403, 404, 422) tidak menghasilkan baris audit.
+## Audit kecamatan/kabupaten
+Dikerjakan di bagian audit (cabang `deploy/feat-school-001-audit`, log `FEAT-SCHOOL-001-audit.md`), beserta test-nya.
 
 ## Hal yang perlu diketahui
-- Sampai FEAT-AUDIT-001 selesai, perubahan kecamatan dan kabupaten tidak tercatat di audit. Jangan dirilis ke production sebelum audit menyusul.
+- Pada cabang ini sendiri (bagian non-audit), perubahan kecamatan dan kabupaten belum tercatat di audit; bagian audit menyusul di `deploy/feat-school-001-audit`. Rilis ke production sebaiknya setelah bagian audit ikut di-merge.
 - Pesan sukses controller ("Nama sekolah berhasil diubah") dan pesan 403 service ("mengubah nama sekolah") tidak diubah walau endpoint kini juga mengubah kecamatan dan kabupaten. Tidak memengaruhi kontrak; bisa dirapikan kemudian.
 - Dokumen yang tidak diubah di task ini: `docs/authorization-matrix.md` dan API Contract (penggabungan v1.4).
 

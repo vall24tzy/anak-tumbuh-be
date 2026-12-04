@@ -2,6 +2,7 @@
 
 namespace App\Services\School;
 
+use App\Models\AuditLog;
 use App\Models\School;
 use App\Services\Upload\UploadService;
 use App\Services\User\AuditLogService;
@@ -106,9 +107,11 @@ class SchoolService
      * tidak ada -> 404 (D-02). Hanya `name`, `kecamatan`, `kabupaten` yang bisa sampai ke sini
      * (UpdateSchoolRequest menolak sisanya) dan HANYA field yang dikirim yang diubah (FEAT-SCHOOL-001).
      *
-     * TERTUNDA (menunggu FEAT-AUDIT-001): audit `school_kecamatan_update` dan `school_kabupaten_update`
-     * (satu baris per field yang berubah, dengan entity_type='school' dan entity_id). Sampai itu selesai,
-     * perubahan kecamatan/kabupaten BELUM menulis baris audit; hanya `school_name_update` yang tetap seperti semula.
+     * FEAT-SCHOOL-001 (bagian audit, K-3): perubahan `kecamatan` menulis `school_kecamatan_update` dan
+     * perubahan `kabupaten` menulis `school_kabupaten_update` (satu baris per field yang berubah), dengan
+     * target_user_id null, entity_type = AuditLog::ENTITY_SCHOOL, dan entity_id = id sekolah. Aturannya sama dengan
+     * nama: hanya bila nilai BENAR-BENAR berubah (D-14), ditulis SETELAH transaksi simpan commit. `school_name_update`
+     * sengaja TIDAK diubah (tanpa entity_*).
      *
      * D-03 FINAL: aksi dicatat ke audit_logs lewat AuditLogService. D-15 FINAL: action `school_name_update`,
      * target_user_id null (D-03, F-31). D-14 FINAL: dicatat hanya bila nama BENAR-BENAR berubah; "sama" =
@@ -136,7 +139,10 @@ class SchoolService
             }
         }
 
-        $nameChanged = $school->isDirty('name');
+        // Hitung SEBELUM save(): setelah save() isDirty() selalu false.
+        $nameChanged      = $school->isDirty('name');
+        $kecamatanChanged = $school->isDirty('kecamatan');
+        $kabupatenChanged = $school->isDirty('kabupaten');
 
         // Tidak ada field yang berubah (nilai sama setelah normalisasi): no-op, 200 tanpa penulisan.
         if (!$school->isDirty()) {
@@ -150,9 +156,19 @@ class SchoolService
             ]),
         ]);
 
-        // D-14: audit nama hanya bila name benar-benar berubah (perubahan kecamatan/kabupaten saja tidak menulisnya).
+        // D-14: setiap audit hanya bila field-nya benar-benar berubah, ditulis setelah commit (di luar closure
+        // transaksi): audit yang gagal di dalam transaksi PostgreSQL membuat transaksi aborted.
+        // Nama: tanpa entity_* (aksi lama tidak diubah). Kecamatan/kabupaten: identitas sekolah dicatat (K-3).
         if ($nameChanged) {
             $this->auditLog->record($actor, 'school_name_update');
+        }
+
+        if ($kecamatanChanged) {
+            $this->auditLog->record($actor, 'school_kecamatan_update', null, AuditLog::ENTITY_SCHOOL, $school->id);
+        }
+
+        if ($kabupatenChanged) {
+            $this->auditLog->record($actor, 'school_kabupaten_update', null, AuditLog::ENTITY_SCHOOL, $school->id);
         }
 
         return $school->fresh();

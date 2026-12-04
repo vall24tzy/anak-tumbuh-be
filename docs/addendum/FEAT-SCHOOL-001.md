@@ -1,6 +1,6 @@
-# FEAT-SCHOOL-001 — Addendum implementasi (bagian non-audit): kecamatan dan kabupaten sekolah
+# FEAT-SCHOOL-001 — Addendum implementasi: kecamatan dan kabupaten sekolah (bagian non-audit dan bagian audit)
 
-Status: implementasi Orang 1, 2 Des 2026. Dasar: SoT-Amendment-FEAT DF-06 dan bagian 7; Authorization Matrix v5.4 DRAF #65 dan #71; addendum FEAT-QR-Cards-School bagian 2 dan 3; errata DB FEAT bagian 1. Sifat: additive. Bagian audit (`school_kecamatan_update`, `school_kabupaten_update`) **tertunda** sampai FEAT-AUDIT-001 selesai.
+Status: implementasi Orang 1, 2 Des 2026. Dasar: SoT-Amendment-FEAT DF-06 dan bagian 7; Authorization Matrix v5.4 DRAF #65 dan #71; addendum FEAT-QR-Cards-School bagian 2 dan 3; errata DB FEAT bagian 1. Sifat: additive. Bagian audit (`school_kecamatan_update`, `school_kabupaten_update`) dikerjakan terpisah di cabang `deploy/feat-school-001-audit` setelah FEAT-AUDIT-001 (lihat bagian 3).
 
 ## 1. Skema
 
@@ -23,10 +23,26 @@ Aturan PATCH:
 - Nilai sama dengan nilai tersimpan: 200 tanpa penulisan. Audit `school_name_update` tetap hanya ditulis bila `name` benar-benar berubah.
 - Respons PATCH tidak memuat `premium_until`; urutan akhir yang ditetapkan addendum adalah `kecamatan`, `kabupaten`, `premium_until` (yang terakhir ditambahkan FEAT-PREM-001).
 
-## 3. Yang belum dikerjakan (menunggu FEAT-AUDIT-001)
+## 3. Audit kecamatan dan kabupaten (bagian audit; bergantung pada FEAT-AUDIT-001)
 
-Sampai FEAT-AUDIT-001 selesai, perubahan `kecamatan` atau `kabupaten` lewat PATCH **tidak menulis baris audit**. Task audit harus menambahkan: baris `school_kecamatan_update` dan `school_kabupaten_update` hanya saat nilai berubah, satu baris per field yang berubah, dengan `entity_type = 'school'` dan `entity_id` = id sekolah; `school_name_update` tetap tanpa `entity_*`. Titik perubahannya satu: `SchoolService::update()` (komentar `TERTUNDA` di docblock).
+`SchoolService::update()` kini menulis audit untuk dua field wilayah, memakai `AuditLogService::record()` dengan parameter entity dari FEAT-AUDIT-001:
+
+| Perubahan | `action` | `target_user_id` | `entity_type` | `entity_id` |
+|---|---|---|---|---|
+| `kecamatan` berubah | `school_kecamatan_update` | `null` | `school` (`AuditLog::ENTITY_SCHOOL`) | `schools.id` |
+| `kabupaten` berubah | `school_kabupaten_update` | `null` | `school` | `schools.id` |
+| `name` berubah | `school_name_update` | `null` | `null` (aksi lama tidak diubah) | `null` |
+
+Aturan:
+- Satu baris per field yang berubah (tiga field berubah sekaligus = tiga baris).
+- Hanya bila nilai BENAR-BENAR berubah (D-14), setelah normalisasi (trim; `""` menjadi `null`): nilai sama, `null` ke `null`, dan `""` ke `null` pada kolom yang sudah kosong tidak menulis baris. Menghapus nilai (nilai ke `null`) dan mengisi nilai (`null` ke nilai) dihitung berubah.
+- Ditulis SETELAH transaksi simpan commit, di luar closure `DB::transaction` (audit yang gagal di dalam transaksi PostgreSQL membuat transaksi aborted). Flag berubah dihitung sebelum `save()`.
+- Request gagal (401, 403, 404, 422) tidak menulis baris audit APA PUN, dan pada 422 nilai wilayah juga tidak tersimpan.
+- `POST /schools` tetap tidak menulis audit.
+- `AuditLogService`, `AuditLog`, dan skema `audit_logs` tidak diubah di task ini (milik FEAT-AUDIT-001).
 
 ## 4. Rilis
 
 Migration dijalankan lewat koneksi langsung (`DB_DIRECT_URL`) sebelum deploy kode. Kolom nullable, sehingga kode lama tetap berjalan selama jeda. Jalan mundur: kode lama mengabaikan kolom baru.
+
+Urutan rilis tambahan untuk bagian audit: migration FEAT-AUDIT-001 (kolom `entity_type`/`entity_id` pada `audit_logs`) harus jalan SEBELUM deploy kode ini. Guard `Schema::hasTable` pada `AuditLogService` tidak mengecek kolom, jadi kode ini pada tabel tanpa kolom itu gagal menulis audit wilayah secara diam-diam (peringatan di log, non-blocking). Production/Preview Supabase: migrasi lewat session pooler 5432 (`DB_DIRECT_URL`).

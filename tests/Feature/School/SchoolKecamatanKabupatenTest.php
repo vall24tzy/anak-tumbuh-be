@@ -25,9 +25,8 @@ use Tests\TestCase;
 //   - sekolah lama (kedua kolom null) tetap berfungsi; urutan field SchoolResource: ..., kecamatan, kabupaten
 //     (TANPA premium_until, milik FEAT-PREM-001)
 //
-// TERTUNDA (menunggu FEAT-AUDIT-001), TIDAK diuji di sini: audit `school_kecamatan_update` dan
-// `school_kabupaten_update` (hanya saat berubah, satu baris per field, entity_type='school' dan entity_id benar,
-// `school_name_update` tetap tanpa entity_*).
+// Audit `school_kecamatan_update` dan `school_kabupaten_update` diuji terpisah di
+// SchoolKecamatanKabupatenAuditTest (FEAT-SCHOOL-001 bagian audit).
 
 class SchoolKecamatanKabupatenTest extends TestCase
 {
@@ -496,7 +495,7 @@ class SchoolKecamatanKabupatenTest extends TestCase
     /** @test */
     public function perubahan_name_bersama_kecamatan_tetap_menulis_tepat_satu_baris_school_name_update(): void
     {
-        // Hanya audit NAMA yang diuji (perilaku lama). Audit kecamatan/kabupaten TERTUNDA ke FEAT-AUDIT-001.
+        // Hanya audit NAMA yang diuji di sini (perilaku lama). Audit kecamatan/kabupaten: SchoolKecamatanKabupatenAuditTest.
         $school = $this->schoolDenganWilayah();
         $sa = $this->fxSuperAdmin('sa_wilayah');
 
