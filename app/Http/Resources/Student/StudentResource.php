@@ -13,7 +13,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 // FEAT-PREM-001 (addendum FEAT-Premium bagian 2): is_premium dan premium_until (efektif) ditaruh di AKHIR dan HANYA
 // bila service memasang PremiumStatus lewat PremiumResolver::attach() (GET /students dan GET /students/{id}).
 // POST/PATCH /students, reset-password, dan lifecycle memakai resource ini tanpa PremiumStatus, jadi bentuknya
-// tidak berubah. `poin` TIDAK disentuh di sini (penyamaran untuk Student non-premium = FEAT-PREM-002).
+// tidak berubah.
+//
+// FEAT-PREM-002 (DF-11; addendum Premium bagian 4): `poin` disamarkan (null, key tetap ada) HANYA bila PEMANGGIL
+// adalah Student non-premium. Penyamaran dilakukan di SATU tempat ini; StudentListResource mewarisinya (GET /students
+// dan GET /students/{id} memakai resource yang sama), jadi tidak boleh ditambal per endpoint. Penentuan memakai ROLE
+// pemanggil: SA, HM, dan Teacher (termasuk lewat POST/PATCH /students) selalu melihat poin. Student hanya dapat
+// melihat dirinya sendiri; status premium baris dibaca dari PremiumStatus yang dipasang service; status yang tidak
+// diketahui diperlakukan non-premium (fail-closed).
 
 class StudentResource extends JsonResource
 {
@@ -32,7 +39,7 @@ class StudentResource extends JsonResource
             'gender'   => $this->gender,
             // F-06: URL endpoint terotorisasi (butuh Authorization), bukan URL storage publik.
             'photo'    => $this->photo_path ? route('students.photo', ['id' => $this->id]) : null,
-            'poin'     => $this->poin,
+            'poin'     => $this->poinHiddenForCaller() ? null : $this->poin,
             'status'   => $this->status,
             'school'   => [
                 'id'   => $this->school->id,
@@ -63,5 +70,21 @@ class StudentResource extends JsonResource
         }
 
         return $fields;
+    }
+
+    /** True bila pemanggil Student dan siswa yang ditampilkan tidak terbukti premium (poin disamarkan). */
+    protected function poinHiddenForCaller(): bool
+    {
+        $caller = auth('api')->user();
+
+        if (!$caller || $caller->role !== 'student') {
+            return false;
+        }
+
+        if (!$this->resource->relationLoaded('premiumStatus')) {
+            return true;
+        }
+
+        return !$this->resource->getRelation('premiumStatus')->isPremium;
     }
 }

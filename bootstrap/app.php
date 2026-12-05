@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Stage 0-B (F-14/F-24/F-29): Authenticate bawaan + cek sidik jari password + gate lifecycle.
             'jwt' => \App\Http\Middleware\AuthenticateActiveSession::class,
             'role' => \App\Http\Middleware\CheckRole::class,
+            // FEAT-PREM-002: Student non-premium -> 403 premium_required (dipasang setelah jwt dan role).
+            'premium' => \App\Http\Middleware\EnsurePremium::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions) {

@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Rombel;
 use App\Models\StudentClassAssignment;
 use App\Models\Teacher;
+use App\Services\Premium\PremiumResolver;
 use App\Services\School\TeacherScopeService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,10 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 // - Caller tanpa konteks kelas (Teacher tanpa active assignment / Student tanpa
 //   active assignment di tahun aktif) + rombel_id apa pun -> 403 juga (asumsi
 //   tim: tidak ada rombel yang termasuk scope-nya untuk dicocokkan).
+// - FEAT-PREM-002 (DF-13, addendum FEAT-Premium bagian 4): untuk pemanggil STUDENT, ranking HANYA memuat siswa yang
+//   premium pada T (PremiumResolver::wherePremium); definisi rombel/angkatan, urutan, dan pagination tidak berubah;
+//   meta.total menghitung baris yang tampil. Teacher tetap melihat SELURUH siswa. Student non-premium tidak sampai
+//   ke sini (middleware `premium` -> 403 premium_required).
 // - Response per baris: student_id, name, rombel, poin, level (bukan
 //   "gamification_level" — beda nama dari §23, KEPUTUSAN TIM, lihat addendum).
 //   Menampilkan name adalah pengecualian sadar terhadap "no classmates list"
@@ -36,6 +41,7 @@ class RankingService
     public function __construct(
         protected TeacherScopeService $teacherScope,
         protected LevelService $levelService,
+        protected PremiumResolver $premium,
     ) {}
 
     protected function currentUser()
@@ -89,7 +95,7 @@ class RankingService
      */
     protected function baseQuery(): Builder
     {
-        return StudentClassAssignment::query()
+        $query = StudentClassAssignment::query()
             ->join('students', 'students.id', '=', 'student_class_assignments.student_id')
             ->join('rombels', 'rombels.id', '=', 'student_class_assignments.rombel_id')
             ->where('student_class_assignments.status', 'active')
@@ -102,6 +108,13 @@ class RankingService
                 'rombels.name as rombel',
                 'students.poin as poin',
             );
+
+        // FEAT-PREM-002: viewer Student hanya melihat siswa premium (nama siswa non-premium tidak pernah tampil).
+        if ($this->currentUser()->role === 'student') {
+            $this->premium->wherePremium($query, 'students');
+        }
+
+        return $query;
     }
 
     /**

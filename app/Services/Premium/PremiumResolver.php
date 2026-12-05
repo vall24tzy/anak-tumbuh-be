@@ -5,6 +5,8 @@ namespace App\Services\Premium;
 use App\Models\Student;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -31,13 +33,17 @@ use Illuminate\Support\Facades\DB;
  *
  * Daftar (ranking, GET /students) memakai statusForStudents()/attach(): SATU query untuk banyak siswa, bukan
  * pemanggilan per baris.
+ *
+ * FEAT-PREM-002: wherePremium() adalah varian SQL dari aturan yang SAMA (untuk menyaring baris ranking). Keduanya
+ * dikunci test kesetaraan (PremiumResolverSqlTest); mengubah aturan berarti mengubah evaluate() DAN wherePremium().
+ * T dibulatkan ke detik penuh (nilai premium_until selalu detik penuh), supaya PHP dan SQL tidak berbeda hasil.
  */
 class PremiumResolver
 {
     /** Waktu acuan T: sekarang, UTC. Ikut Carbon::setTestNow()/travelTo() di test. */
     public function now(): CarbonImmutable
     {
-        return Carbon::now('UTC')->toImmutable();
+        return Carbon::now('UTC')->toImmutable()->setMicrosecond(0);
     }
 
     public function statusForStudent(Student|int $student, ?CarbonInterface $at = null): PremiumStatus
@@ -142,6 +148,48 @@ class PremiumResolver
             isPremium: $effective !== null,
             effectiveUntil: $effective,
             sources: ['student' => $student, 'rombel' => $rombel, 'school' => $school],
+        );
+    }
+
+    /**
+     * Saring $query ke siswa yang PREMIUM pada T (aturan sama dengan evaluate()): students.premium_until aktif, ATAU
+     * schools.premium_until sekolah siswa aktif, ATAU rombels.premium_until dari assignment `active` siswa pada Academic
+     * Year `is_active` di sekolah siswa aktif. "Aktif" = `> T` strict; NULL dan nilai kedaluwarsa tidak dihitung.
+     * Tanpa join tambahan pada $query (EXISTS berkorelasi), jadi tidak menggandakan baris.
+     *
+     * @param EloquentBuilder|QueryBuilder $query     harus sudah memuat tabel siswa (bawaan alias `students`)
+     * @param string                       $studentTable nama/alias tabel siswa pada $query (hanya huruf kecil dan _)
+     */
+    public function wherePremium(EloquentBuilder|QueryBuilder $query, string $studentTable = 'students', ?CarbonInterface $at = null): void
+    {
+        if (!preg_match('/^[a-z_]+$/', $studentTable)) {
+            throw new \InvalidArgumentException('Nama tabel siswa tidak valid');
+        }
+
+        $t = self::toDb($this->moment($at));
+        $s = $studentTable;
+
+        $query->whereRaw(
+            "(
+                {$s}.premium_until > CAST(? AS timestamp)
+                OR EXISTS (
+                    SELECT 1 FROM schools sc_prem
+                    WHERE sc_prem.id = {$s}.school_id AND sc_prem.premium_until > CAST(? AS timestamp)
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM academic_years ay_prem
+                    JOIN student_class_assignments sca_prem
+                        ON sca_prem.academic_year_id = ay_prem.id
+                       AND sca_prem.student_id = {$s}.id
+                       AND sca_prem.status = 'active'
+                    JOIN rombels r_prem ON r_prem.id = sca_prem.rombel_id
+                    WHERE ay_prem.school_id = {$s}.school_id
+                      AND ay_prem.is_active = true
+                      AND r_prem.premium_until > CAST(? AS timestamp)
+                )
+            )",
+            [$t, $t, $t]
         );
     }
 
