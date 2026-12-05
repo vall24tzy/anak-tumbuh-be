@@ -1,6 +1,6 @@
 # FEAT-PREM-001 — Log
 
-**Status:** kode dan test sudah **dijalankan** pada 4 Des 2026 (hasil di bagian "Hasil uji"). Filter `Premium` hijau; suite penuh sempat memunculkan 4 kegagalan pada tes LAMA yang mengunci daftar key respons (sudah diperbarui, lihat di bawah); pengujian ulang suite penuh setelah perbaikan dicatat di bagian "Hasil uji". Menunggu review silang Orang 1. **Jangan di-merge** sebelum review dan tanda tangan SoT-Amendment-FEAT bagian 5 sampai 7.
+**Status:** kode dan test sudah **dijalankan** (4 Des 2026; hasil di bagian "Hasil uji") dan **review silang Orang 1 sudah masuk: OK, tanpa temuan yang menahan kode** (754 passed di mesinnya, commit `d6e8296`; sembilan keputusan teknis disetujui semua). **Jangan di-merge** sebelum urutan merge yang disepakati (FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, baru FEAT-PREM-001) dan tanda tangan SoT-Amendment-FEAT bagian 5 sampai 7.
 **PIC:** Orang 2 · **Reviewer:** Orang 1 · **Cabang:** `feat/prem-001` (dari `feat/audit-001`, karena audit premium memakai `entity_type`/`entity_id`) · **Dasar:** `SoT-Amendment-FEAT-DF01-DF22.md` (DF-08, DF-09, DF-14, K-1 s/d K-4), `API-Contract-v1.3-Addendum-FEAT-Premium.md` bagian 1, 2, 3, 5, 6, `DB-Design-v1.5-Errata-FEAT.md` bagian 1, 2, 3, 5, Matrix v5.4 #72, #74
 
 ## Ringkasan
@@ -42,6 +42,10 @@ Diubah: `routes/api.php`, `StudentResource`, `StudentListResource`, `StudentCont
 ## Urutan merge (disepakati; tanpa rebase sebelum ada kabar Pemilik)
 
 FEAT-AUDIT-001, lalu FEAT-SCHOOL-001 (lengkap dengan audit), lalu FEAT-QR-001, lalu FEAT-PREM-001. Setelah FEAT-SCHOOL-001 di-merge, `feat/prem-001` di-rebase di atasnya dan urutan field `SchoolResource` disusun `kecamatan`, `kabupaten`, `premium_until`. PREM-001 tidak mengubah `School::$fillable` (`premium_until` tidak boleh masuk `$fillable`).
+
+## Review silang Orang 1
+
+Hasil: **OK, tanpa temuan yang menahan kode**; 754 test lulus di mesin Orang 1 (commit `d6e8296`). **Kesembilan keputusan teknis di atas disetujui semuanya.** Dua kalimat yang diminta Orang 1 sudah ditambahkan Pemilik ke addendum Premium: pecahan detik dibuang (bagian 3), dan `academic_year_id` milik sekolah lain atau tidak ada menghasilkan daftar kosong (bagian 3.5). Catatan penggabungan: test `SchoolResource` milik Orang 1 yang mengasersi ekor field akan gagal saat PREM-001 masuk; Orang 1 yang membuat patch kecilnya saat penggabungan, dan `SchoolResource` tidak diubah lagi di cabang PREM sebelum saat itu.
 
 ## Hasil uji
 
