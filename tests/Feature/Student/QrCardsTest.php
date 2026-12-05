@@ -525,4 +525,44 @@ class QrCardsTest extends TestCase
             }
         }
     }
+
+    /** @test */
+    public function penguncian_baris_siswa_terbit_urut_id_dan_sebelum_qr_tokens_dibaca_ulang(): void
+    {
+        // Review silang FEAT-QR-001 (Orang 2), penguat 1. Dua koneksi sungguhan tidak bisa dibuat di dalam
+        // RefreshDatabase (satu transaksi), jadi yang dibuktikan di sini adalah URUTAN SQL: kunci baris `students`
+        // (FOR UPDATE, urut id) terbit SEBELUM `qr_tokens` dibaca ulang. Bila urutannya dibalik, kunci tidak
+        // mencegah dua permintaan saling membatalkan token.
+        $k = $this->kelas(['Citra', 'Budi', 'Ani']);
+
+        $log = [];
+        DB::listen(function ($query) use (&$log) {
+            $log[] = ['sql' => strtolower($query->sql), 'bindings' => $query->bindings];
+        });
+
+        $this->cards($k['teacher'], $k['rombel']->id)->assertStatus(200);
+
+        $kunci = null;
+        $bacaToken = null;
+        foreach ($log as $i => $q) {
+            if ($kunci === null && str_contains($q['sql'], 'from "students"') && str_contains($q['sql'], 'for update')) {
+                $kunci = $i;
+            }
+            if ($bacaToken === null && str_contains($q['sql'], 'from "qr_tokens"') && str_contains($q['sql'], '"student_id" in')) {
+                $bacaToken = $i;
+            }
+        }
+
+        $this->assertNotNull($kunci, 'tidak ada kueri FOR UPDATE pada tabel students');
+        $this->assertNotNull($bacaToken, 'tidak ada pembacaan qr_tokens (eager load) yang terdeteksi');
+        $this->assertLessThan($bacaToken, $kunci, 'kunci harus terbit SEBELUM qr_tokens dibaca ulang');
+
+        // Urut id: klausa ORDER BY id pada kueri kunci dan nilai id yang dikunci menaik (mencegah deadlock antar permintaan).
+        $this->assertStringContainsString('order by "id" asc', $log[$kunci]['sql']);
+        $ids = $log[$kunci]['bindings'];
+        $urut = $ids;
+        sort($urut);
+        $this->assertCount(3, $ids);
+        $this->assertSame($urut, $ids, 'id yang dikunci harus menaik');
+    }
 }
