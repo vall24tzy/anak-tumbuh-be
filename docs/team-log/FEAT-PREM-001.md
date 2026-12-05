@@ -31,11 +31,17 @@ Diubah: `routes/api.php`, `StudentResource`, `StudentListResource`, `StudentCont
 8. **`SchoolResource` juga dipakai `POST /schools`**: respons 201 ikut memuat `premium_until: null` (additif).
 9. **`/auth/me` (Student) dan `/dashboard/student`** menambah satu query per request (status dibaca dari database, bukan JWT; sesuai addendum bagian 1).
 
-## Konflik dokumen yang perlu diputuskan
+## Konflik dokumen
 
-- **CONFLICT:** AC FEAT-PREM-001 butir (3) di Task Board Fitur v1.7 menyebut uji batas waktu "zona Asia/Jakarta"; addendum Premium bagian 1 dan errata DB bagian 1 menetapkan UTC (`APP_TIMEZONE=UTC`, T dari aplikasi). Kode dan test mengikuti addendum (UTC). **Rekomendasi:** ubah AC board menjadi UTC.
-- **Gabung dengan FEAT-SCHOOL-001 (Orang 1):** `SchoolResource` diubah di dua cabang. Urutan akhir yang ditetapkan addendum: `kecamatan`, `kabupaten`, `premium_until`. Saat menggabung, taruh `kecamatan` dan `kabupaten` SEBELUM `premium_until`.
-- **Matrix v5.4 #71** masih "Update Kecamatan"; SoT bagian 7 menetapkan "Update School Kecamatan & Kabupaten" (belum dikoreksi di Matrix).
+**Tidak ada yang terbuka.** Tiga temuan awal sudah tertutup pada dokumen terbaru (dicocokkan 4 Des 2026 dengan berkas yang diunggah Pemilik):
+
+- **AC FEAT-PREM-001 butir (3), "zona Asia/Jakarta" vs UTC:** ditutup di Task Board Fitur v1.8 (riwayat v1.7 -> v1.8, 3 Des 2026): batas tepat waktu memakai waktu acuan UTC dari aplikasi; Asia/Jakarta hanya untuk tampilan di FE. Kode dan test mengikuti UTC.
+- **Matrix v5.4 #71 belum memuat kabupaten:** ditutup di `Authorization_Matrix_ANAKTUMBUH_v5_4_DRAF` terbaru: #71 berjudul "Update School Kecamatan & Kabupaten"; #65, Role Summary, Business Rules 29 s/d 31, dan Changelog v5.4 (revisi 2 Des 2026) sudah memuat kabupaten.
+- **Urutan field `SchoolResource`:** ditetapkan `kecamatan`, `kabupaten`, lalu `premium_until` (addendum QR/School bagian 2.4 dan addendum Premium bagian 2). Langkah gabungnya ada di bagian "Urutan merge" di bawah.
+
+## Urutan merge (disepakati; tanpa rebase sebelum ada kabar Pemilik)
+
+FEAT-AUDIT-001, lalu FEAT-SCHOOL-001 (lengkap dengan audit), lalu FEAT-QR-001, lalu FEAT-PREM-001. Setelah FEAT-SCHOOL-001 di-merge, `feat/prem-001` di-rebase di atasnya dan urutan field `SchoolResource` disusun `kecamatan`, `kabupaten`, `premium_until`. PREM-001 tidak mengubah `School::$fillable` (`premium_until` tidak boleh masuk `$fillable`).
 
 ## Hasil uji
 
