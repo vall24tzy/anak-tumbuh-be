@@ -1,6 +1,6 @@
 # FEAT-PREM-002 — Log
 
-**Status:** kode dan test sudah **dijalankan** (4 Des 2026): filter `Premium` 70 test 0 gagal, suite penuh 773 test 0 gagal, probe performa sudah diukur (hasil di bagian "Hasil uji"). **Menunggu:** review silang Orang 1 dan **keputusan Pemilik atas AC (7)** (saringan premium terukur 3 sampai 5 kali lebih lambat di SQL pada skenario premium tingkat siswa dan kelas; selisih absolut kecil). **Jangan di-merge**: urutan merge yang disepakati FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, baru FEAT-PREM-002; merge juga menunggu tanda tangan SoT-Amendment-FEAT bagian 5 sampai 7.
+**Status:** kode dan test sudah **dijalankan**: suite penuh **774 test, 0 gagal** (varian EXISTS berkorelasi; keputusan Pemilik B). **AC (7): DISAHKAN Pemilik (5 Des 2026)** sebagai pengecualian tercatat setelah putaran 4 (opsi 2): S\* = 48,38 ms (< 50 ms); tingkat kelas SQL +12,09 ms (3,7 kali) dan tambahan HTTP +29,87 ms di atas ambang tetapi dengan HTTP Student di bawah 50 ms pada semua tingkat. Tidak ada optimasi lanjutan. **Menunggu:** review silang Orang 1. **Jangan di-merge**: urutan merge yang disepakati FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, baru FEAT-PREM-002; merge juga menunggu tanda tangan SoT-Amendment-FEAT bagian 5 sampai 7.
 **PIC:** Orang 2 · **Reviewer:** Orang 1 · **Cabang:** `feat/prem-002` (dari `feat/prem-001`; PREM-001 belum di-merge, jadi rebase mengikuti urutan merge) · **Dasar:** `SoT-Amendment-FEAT-DF01-DF22.md` (DF-10 s/d DF-15), `API-Contract-v1.3-Addendum-FEAT-Premium.md` bagian 4 dan 6, Matrix v5.4 #75, #76, #77
 
 ## Ringkasan
@@ -10,7 +10,7 @@
 - **`GET /rankings/rombel`, `GET /rankings/angkatan`**: `role:teacher,student` + `premium`. Untuk pemanggil **Student**, ranking hanya memuat siswa **premium pada T** (`PremiumResolver::wherePremium`, penyaringan di query sehingga `meta.total` dan pagination mengikuti baris yang tampil). Definisi rombel/angkatan, urutan (`poin DESC, name ASC, id ASC`), dan bentuk baris tidak berubah. Teacher tetap melihat seluruh siswa. Pemanggil premium selalu ikut tampil. Nama siswa non-premium tidak pernah tampil kepada Student mana pun.
 - **`poin` dan `gamification_level` menjadi `null`** (key tetap ada) untuk Student non-premium pada `GET /dashboard/student`, `GET /students` (daftar), dan `GET /students/{id}` (sendiri). Penyamaran di **satu tempat**: `DashboardService` untuk dashboard, `StudentResource` untuk dua endpoint siswa (`StudentListResource` mewarisinya). Penentuan berdasarkan **role pemanggil**: SA, HM, Teacher (termasuk lewat `POST/PATCH /students`) selalu melihat `poin`. Status tidak diketahui diperlakukan non-premium (fail-closed).
 - **Tidak dikunci (DF-10, DF-11):** `POST /habits/{id}/entries`, `POST /bermasyarakat/entries`, `GET /habits/entries`, `GET /bermasyarakat/entries`, `GET /habits`, `GET /rombels/{id}/habit-guides`; `poin_awarded` per entri tetap tampil. **Poin tetap dihitung** untuk semua siswa (DF-12): `students.poin` dan level naik seperti biasa; hanya tampilan yang dikunci.
-- **`PremiumResolver::wherePremium()`**: varian SQL dari aturan yang SAMA dengan `evaluate()` (EXISTS berkorelasi, tanpa join tambahan, jadi tidak menggandakan baris). Dikunci test kesetaraan terhadap varian PHP (8 kombinasi + kasus tepi). `PremiumResolver::now()` kini membulatkan T ke detik penuh (nilai `premium_until` selalu detik penuh), supaya PHP dan SQL tidak berbeda pada pecahan detik. Tidak ada migration baru.
+- **`PremiumResolver::wherePremium()`**: varian SQL dari aturan yang SAMA dengan `evaluate()` (EXISTS berkorelasi untuk tingkat sekolah dan kelas, tanpa join tambahan, jadi tidak menggandakan baris; subquery tak-berkorelasi dicoba pada putaran 2 dan tidak dipakai karena tidak lebih cepat, keputusan Pemilik B, lihat bagian AC (7)). Dikunci test kesetaraan terhadap varian PHP (8 kombinasi + kasus tepi). `PremiumResolver::now()` kini membulatkan T ke detik penuh (nilai `premium_until` selalu detik penuh), supaya PHP dan SQL tidak berbeda pada pecahan detik. Tidak ada migration baru.
 
 ## Inventaris `poin`, level, ranking (hasil `git grep` pada cabang ini)
 
@@ -34,10 +34,10 @@ Baru: `app/Http/Middleware/EnsurePremium.php`, `tests/Feature/Premium/{PremiumGa
 Diubah: `bootstrap/app.php` (alias), `routes/v1/gamification.php`, `app/Services/Gamification/RankingService.php`, `app/Services/Dashboard/DashboardService.php`, `app/Http/Resources/Student/StudentResource.php`, `app/Services/Premium/PremiumResolver.php`.
 Diubah (test lama): `tests/Concerns/CreatesGamificationFixtures.php` (`makeSchool()` kini membuat sekolah premium tingkat sekolah sampai 2099-12-31, supaya semua siswa fixture premium dan ekspektasi `GamificationLevelTest`, `RankingTest`, `DashboardStudentTest` tidak berubah), `tests/Feature/Premium/PremiumFieldsTest.php` (hanya komentar), `tests/Concerns/PremiumTestHelpers.php` (helper `api()` memuat ulang user dari database pada tiap panggilan; lihat Hasil uji putaran 1).
 
-## Test baru (19; 18 berjalan, 1 probe dilewati kecuali `RUN_PERF=1`)
+## Test baru (19 pada putaran 1; **20** setelah putaran 2, karena `PremiumResolverSqlTest` +1; 19 berjalan, 1 probe dilewati kecuali `RUN_PERF=1`)
 
 - `PremiumGatingTest` (16): `gamification/me` (premium tiap tingkat, 403 `premium_required` dan bentuk baku, role lain `forbidden`, perubahan berlaku pada token yang sama termasuk kedaluwarsa); ranking (urutan pemeriksaan `premium_required` sebelum validasi, rombel dan angkatan hanya premium, Teacher melihat semua, `meta.total` berbeda, HM/SA 403, premium sendirian satu baris, premium tingkat kelas dan sekolah, paginasi); dashboard `null`; `GET /students` list dan detail (null untuk Student non-premium, tampil untuk SA/HM/Teacher dan Student premium); POST/PATCH siswa tidak disamarkan; `students/{id}/gamification` tidak berubah; alur isi kebiasaan penuh untuk non-premium (`poin_awarded` tampil, `students.poin` naik 70, riwayat, `GET /habits`, panduan 200).
-- `PremiumResolverSqlTest` (2): kesetaraan `wherePremium` dan varian PHP (8 kombinasi, tepat T, T+1 detik, kedaluwarsa, tanpa assignment, assignment `ended`, rombel tahun tidak aktif, sekolah lain); nama tabel tidak valid ditolak.
+- `PremiumResolverSqlTest` (3): kesetaraan `wherePremium` dan varian PHP (8 kombinasi, tepat T, T+1 detik, kedaluwarsa, tanpa assignment, assignment `ended`, rombel tahun tidak aktif, sekolah lain; **putaran 2:** siswa pindah rombel, assignment aktif di dua tahun ajaran, semua-NULL dengan assignment aktif); nama tabel tidak valid ditolak.
 - `RankingPerformanceProbeTest` (1): AC (7), lihat di bawah.
 
 ## Hasil uji
@@ -47,7 +47,17 @@ Lingkungan: PHP 8.3.30 (ZTS, Windows); PostgreSQL uji lokal port 5434; database 
 1. **Filter `Premium`, putaran 1:** `3 failed, 67 warnings (533 assertions)`. Tiga test `PremiumGatingTest` gagal karena `poin` terbaca basi (0, 0, dan 35 padahal seharusnya 100, 120, dan 70): helper test memakai instance `User` yang sama berulang kali dengan relasi `student` yang sudah ter-cache, sehingga `poin` yang diubah lewat database atau request lain terbaca basi di proses test yang sama. Di produksi tiap request memuat ulang. Kode aplikasi tidak diubah; helper `PremiumTestHelpers::api()` diperbaiki agar memuat ulang user dari database pada tiap panggilan. (Satu hal belum saya pahami sepenuhnya: iterasi pertama pada test `gamification me student premium dari tiap tingkat` lulus walau penyebab di atas; perbaikan membuat ketiganya konsisten, hasilnya di putaran 2.)
 2. **Filter `Premium`, putaran 2 (setelah perbaikan helper):** **70 test, 0 gagal** (`70 warnings (539 assertions)`). Satu dari 70 adalah probe performa yang tubuhnya dilewati tanpa `RUN_PERF=1` (tampil berlabel warning, 0,06 detik).
 3. **Suite penuh:** **773 test, 0 gagal** (`768 warnings, 5 passed (4886 assertions)`, 149,04 detik) = dasar 754 + 19 test baru. Semua test lama ikut lulus, termasuk `RankingTest`, `GamificationLevelTest`, `DashboardStudentTest` (bergantung pada perubahan fixture `makeSchool()`), `StudentListQrRegeneratedAtTest`, dan `FrameworkAdvisoryGuardTest`.
-4. **Probe performa (AC 7)**, dijalankan terpisah dengan `RUN_PERF=1`: 3.151 siswa total, 1.051 di sekolah sasaran (30 rombel grade 7), 15 pengulangan, median dalam ms, data sintetis, PostgreSQL lokal. Berkas mentah: `storage/perf-prem-002.txt` (tidak ikut repo).
+3b. **Suite penuh setelah optimasi AC (7) (putaran 2):** **774 test, 0 gagal** (`769 warnings, 5 passed (4891 assertions)`, 136,98 detik) = 773 + 1 test kesetaraan baru; assertion 4886 + 5. Ketiga test `PremiumResolverSqlTest` (termasuk kasus baru siswa pindah rombel, dua tahun ajaran, semua-NULL) lulus atas varian SQL baru. Hasil filter `Premium` khusus putaran ini tidak dikirim terpisah; angka di atas dari suite penuh.
+5. **Putaran 3 (varian yang dikirim = EXISTS berkorelasi, setelah keputusan B):** suite penuh **774 test, 0 gagal** (`769 warnings, 5 passed (4891 assertions)`, 145,46 detik). Probe putaran 3 pada data yang sama dengan putaran 2 (11.551 siswa, 330 rombel, 11 sekolah; 1.051 kandidat; 20 pengulangan; PostgreSQL 17.11; `ANALYZE` lebih dulu; hasil varian yang dikirim dan varian subquery identik, assertion probe lulus); median / p95 dalam ms:
+
+   | Skenario | SQL tanpa saringan | SQL dikirim (EXISTS) | tambahan | HTTP Teacher | HTTP Student | tambahan HTTP | Ambang SQL / HTTP |
+   |---|---|---|---|---|---|---|---|
+   | Tingkat siswa | 4,79 / 6,16 | 14,84 / 15,77 | +10,05 (3,10 kali) | 18,70 / 20,08 | 34,74 / 38,79 | +16,04 | tidak (0,05 ms di atas) / ya |
+   | Tingkat kelas | 5,11 / 6,61 | 21,40 / 24,05 | +16,29 (4,19 kali) | 19,63 / 21,26 | 50,74 / 72,52 | +31,11 | tidak / **tidak** |
+   | Tingkat sekolah | 5,92 / 7,39 | 7,83 / 9,32 | +1,91 (1,32 kali) | 20,66 / 22,56 | 23,94 / 24,89 | +3,28 | ya / ya |
+
+   Varian subquery tak-berkorelasi (pembanding, SQL): 20,19 / 19,55 / 18,66 ms pada tiga tingkat; kembali tidak lebih baik (konsisten dengan putaran 2).
+4. **Probe performa (AC 7), putaran 1 (data kecil, saringan LAMA)**, dijalankan terpisah dengan `RUN_PERF=1`: 3.151 siswa total, 1.051 di sekolah sasaran (30 rombel grade 7), 15 pengulangan, median dalam ms, data sintetis, PostgreSQL lokal. Berkas mentah: `storage/perf-prem-002.txt` (tidak ikut repo).
 
 | Skenario | HTTP Teacher (tanpa saringan) | HTTP Student premium (dengan saringan) | SQL tanpa saringan | SQL dengan saringan |
 |---|---|---|---|---|
@@ -57,18 +67,104 @@ Lingkungan: PHP 8.3.30 (ZTS, Windows); PostgreSQL uji lokal port 5434; database 
 
 `EXPLAIN (ANALYZE, BUFFERS)` skenario P3: 2,0 ms tanpa saringan vs 16,4 ms dengan saringan; `shared hit` 4.832 vs 11.133. Penyebabnya klausa tingkat kelas (`EXISTS` berkorelasi): dijalankan **sekali per siswa kandidat** (1.050 kali), tiap kali dengan `Seq Scan` pada `rombels` (75 baris tersaring) dan dievaluasi sebelum top-N sort (semua kandidat angkatan diperiksa). Biayanya sebanding dengan jumlah siswa kandidat (satu angkatan), bukan total siswa di tabel. Klausa tingkat sekolah murah (subplan ter-hash, dijalankan sekali), sehingga P1 hampir tanpa selisih. Rencana eksekusi dasar (tanpa saringan) memakai indeks yang sudah ada (`idx_sca_active_rombel`, `students_pkey`) dan tidak berubah.
 
-**Penilaian AC (7)** ("diukur dan dilaporkan; tidak lebih lambat dari angka dasar secara berarti"): *diukur dan dilaporkan*: ya. *Tidak lebih lambat secara berarti*: **secara relatif tidak** (SQL 3,4 dan 5,1 kali lebih lambat pada P2 dan P3); **secara absolut kecil** (tambahan 16 sampai 30 ms HTTP pada 1.051 siswa kandidat; total di bawah 50 ms). Skala uji kecil (satu angkatan 1.051 siswa, mesin lokal, bukan Supabase), jadi angka produksi belum diketahui. **Keputusan Pemilik diperlukan:**
+**Penilaian AC (7) pada putaran 1:** *diukur dan dilaporkan*: ya. *Tidak lebih lambat secara berarti*: **secara relatif tidak** (SQL 3,4 dan 5,1 kali lebih lambat pada P2 dan P3); secara absolut kecil (tambahan 16 sampai 30 ms HTTP pada 1.051 siswa kandidat). Skala uji kecil, jadi angka produksi belum diketahui.
 
-1. Terima apa adanya (dampak absolut kecil), atau
-2. Optimasi kecil (**belum dikerjakan dan belum diuji**): ubah klausa tingkat kelas di `wherePremium()` menjadi subquery tak-berkorelasi (`students.id IN (SELECT ...)`, dieksekusi sekali sebagai subplan ter-hash, pola yang sama dengan klausa sekolah); aturannya tidak berubah dan dijaga `PremiumResolverSqlTest`; lalu probe diulang. Rekomendasi saya: opsi ini.
-3. Indeks baru lewat errata terpisah (errata DB bagian 2): tidak direkomendasikan, karena biayanya ada pada pengulangan subquery, bukan pada kurangnya indeks.
+### Keputusan Pemilik atas AC (7) (5 Des 2026) dan hasil putaran 2
+
+**Opsi 2 dipilih; Opsi 1 (terima apa adanya) dan Opsi 3 (indeks baru) tidak dipakai.** Dikerjakan satu putaran dan diukur ulang. Alasan: akar masalahnya klausa tingkat kelas yang dijalankan sekali per siswa kandidat; subquery tak-berkorelasi dijalankan sekali; aturan premium tidak berubah dan dijaga test kesetaraan; indeks tidak mengatasi pengulangan subquery (indeks parsial assignment aktif sudah ada). Pengukuran putaran 1 di data kecil tidak mewakili produksi (tabel `rombels` kecil membuat planner memilih seq scan; pada tabel lebih besar planner bisa memilih indeks), sehingga diukur ulang dengan data lebih realistis.
+
+**Ambang penerimaan AC (7)**, untuk 1.051 kandidat pada ketiga tingkat: terpenuhi bila saringan menambah **paling banyak 10 ms SQL atau paling banyak 2 kali angka dasar**, dan **paling banyak 20 ms HTTP end-to-end**. Bila setelah satu putaran optimasi masih di atas ambang tetapi total HTTP tetap di bawah 50 ms: **tidak dioptimalkan lagi**; angkanya ditulis sebagai keputusan yang perlu disahkan Pemilik. Pengukuran di Preview (latensi Supabase sebenarnya) dikerjakan terpisah di FEAT-TEST-001 dan bukan syarat merge FEAT-PREM-002.
+
+**Yang dikerjakan (putaran 2):** `PremiumResolver::wherePremium()`: klausa tingkat kelas menjadi `students.id IN (SELECT sca.student_id FROM student_class_assignments sca JOIN rombels (premium aktif) JOIN academic_years (aktif) JOIN students (sekolah sama dengan tahun ajaran) WHERE sca.status = 'active')`; klausa sekolah juga menjadi `students.school_id IN (SELECT ...)`; klausa tingkat siswa tidak berubah; aturannya tidak berubah. `PremiumResolverSqlTest` tetap mengunci kesetaraan atas varian baru: 8 kombinasi tiga tingkat, tepat sama dengan T (tidak aktif), T+1 detik, kedaluwarsa, NULL, siswa tanpa assignment aktif, assignment `ended`, rombel tahun ajaran bukan aktif, sekolah lain, dan (baru) **siswa pindah rombel**, assignment aktif di dua tahun ajaran, dan semua-NULL dengan assignment aktif.
+
+### Probe putaran 2 (protokol Pemilik), hasil
+
+Istilah pada tabel dan temuan di bawah: **LAMA = EXISTS berkorelasi (varian yang akhirnya dikirim)**; **BARU = subquery tak-berkorelasi (dicoba pada putaran 2, tidak dipakai)**.
+
+PostgreSQL 17.11 (x86_64-windows, lokal). Data sintetis: 11.551 siswa, 330 rombel, 11 sekolah; angkatan sasaran 1.051 kandidat (30 rombel grade 7); `ANALYZE` dijalankan lebih dulu; 20 pengulangan; **median / p95** dalam ms. Hasil saringan lama dan baru **identik** pada data ini (assertion probe lulus).
+
+| Skenario | SQL tanpa saringan | SQL LAMA | SQL BARU | tambahan BARU | HTTP Teacher | HTTP Student (BARU) | tambahan HTTP | Ambang SQL / HTTP |
+|---|---|---|---|---|---|---|---|---|
+| Tingkat siswa | 4,83 / 6,37 | 14,29 / 15,50 | 17,98 / 19,26 | +13,15 (3,72 kali) | 37,44 / 43,58 | 44,38 / 52,36 | +6,94 | tidak / ya |
+| Tingkat kelas | 5,32 / 5,80 | 20,73 / 22,56 | 19,35 / 20,61 | +14,03 (3,64 kali) | 28,44 / 34,77 | 45,67 / 48,82 | +17,23 | tidak / ya |
+| Tingkat sekolah | 5,86 / 7,25 | 8,70 / 9,20 | 19,10 / 19,89 | +13,24 (3,26 kali) | 25,66 / 30,98 | 44,54 / 47,36 | +18,88 | tidak / ya |
+
+Ambang Pemilik: SQL maksimal +10 ms atau 2 kali angka dasar; HTTP maksimal +20 ms. **Verdict probe: di atas ambang pada SQL, tetapi HTTP Student < 50 ms pada semua tingkat, jadi tidak dioptimalkan lagi (aturan Pemilik); angka ini perlu disahkan Pemilik.**
+
+**Temuan yang perlu diketahui sebelum mengesahkan:**
+
+1. **Varian BARU tidak lebih cepat daripada varian LAMA.** Pada tingkat kelas hanya sedikit membaik (20,73 menjadi 19,35 ms, sekitar 7%); pada tingkat siswa lebih lambat (14,29 menjadi 17,98 ms); pada tingkat sekolah jauh lebih lambat (8,70 menjadi 19,10 ms). Terhadap ambang SQL, varian LAMA memenuhi tingkat siswa (+9,46 ms) dan tingkat sekolah (+2,84 ms) dan gagal hanya di tingkat kelas (+15,41 ms; 3,90 kali); varian BARU gagal di ketiganya.
+2. **Penyebab (dari `EXPLAIN`):** pada varian BARU planner memeriksa **seluruh tabel `students`** (`Seq Scan`, 11.551 baris, filter `OR` dengan dua subplan ter-hash) lalu menggabungkannya dengan 1.051 kandidat, dan subplan kelas membangun himpunan 2.626 siswa premium dari **seluruh** assignment aktif (11.551 baris). Biayanya sebanding dengan ukuran tabel (waktu eksekusi 19,8 ms; `shared hit` 627), bukan dengan jumlah kandidat. Varian LAMA memeriksa per kandidat lewat indeks (1.050 kali; waktu 19,4 ms; `shared hit` 13.236). Perkiraan planner pada varian BARU juga meleset (8.926 baris diperkirakan vs 4.222 sebenarnya). `OR` antar-subquery mencegah planner mengubahnya menjadi semi-join.
+3. **Kesimpulan yang belum terukur (inferensi dari bentuk rencana, bukan pengukuran):** biaya varian BARU kemungkinan naik seiring jumlah siswa seluruh sistem, sedangkan varian LAMA naik seiring jumlah kandidat (satu angkatan). Pada data produksi yang jauh lebih besar dari 11.551 siswa varian BARU bisa lebih lambat. Perlu diukur bila dipilih.
+4. **HTTP:** baseline Teacher berbeda antar skenario (37,4, 28,4, 25,7 ms) padahal pekerjaannya sama; skenario pertama kemungkinan terinflasi oleh pemanasan, sehingga tambahan HTTP tingkat siswa (+6,94) tampak lebih baik daripada kenyataannya. HTTP Student konsisten 44,4 sampai 45,7 ms; tambahan sebenarnya kemungkinan sekitar +17 sampai +19 ms di ketiga tingkat (mendekati batas +20 ms). HTTP varian LAMA **tidak diukur**.
+
+**Keputusan Pemilik atas hasil putaran 2 (5 Des 2026): B, kembali ke varian EXISTS berkorelasi.** Alasan (dari data di atas): varian subquery tidak memberi keuntungan terukur (lebih lambat di dua dari tiga tingkat, hanya sekitar 7% lebih cepat di tingkat kelas) dan menambah risiko skala (biaya mengikuti ukuran tabel `students`); varian EXISTS memenuhi ambang SQL di tingkat siswa (+9,46 ms) dan tingkat sekolah (+2,84 ms) dan gagal hanya di tingkat kelas (+15,41 ms; 3,90 kali). Ini bukan putaran optimasi tambahan: hanya memilih di antara dua varian yang sudah ditulis dan diukur. **Aturan Pemilik berlaku:** bila varian yang dikirim masih di atas ambang tetapi HTTP Student < 50 ms, tidak dioptimalkan lagi dan angkanya ditulis sebagai keputusan yang perlu disahkan Pemilik.
+
+**Perubahan kode (B):** `PremiumResolver::wherePremium()` kembali ke EXISTS berkorelasi (komentar di kode menjelaskan alasannya); `PremiumResolverSqlTest` tidak berubah dan tetap mengunci kesetaraan SQL dan PHP (3 test); `RankingPerformanceProbeTest` kini mengukur varian yang dikirim terhadap varian subquery (pembanding) dan menjalankan assertion bahwa hasilnya identik.
+
+### Hasil putaran 3 dan keputusan yang diminta
+
+**Verdict probe:** di atas ambang dan HTTP Student >= 50 ms pada tingkat kelas. Aturan Pemilik untuk berhenti mengoptimalkan mensyaratkan HTTP Student < 50 ms pada semua tingkat; syarat itu **tidak terpenuhi** (median 50,74 ms), jadi hasil ini dilaporkan ke Pemilik, bukan otomatis disahkan.
+
+Pembacaan angka:
+
+1. **Tingkat sekolah:** ambang SQL dan HTTP terpenuhi (+1,91 ms; +3,28 ms).
+2. **Tingkat siswa:** SQL +10,05 ms (batas +10 ms; juga 3,1 kali, di atas 2 kali), HTTP +16,04 ms terpenuhi; HTTP Student 34,74 ms.
+3. **Tingkat kelas:** SQL +16,29 ms (4,19 kali) dan HTTP +31,11 ms, keduanya di atas ambang; HTTP Student 50,74 ms. **Catatan kemungkinan derau pengukuran (tidak terverifikasi):** p95 HTTP Student pada tingkat ini 72,52 ms, jauh di atas p95 tingkat lain (24,9 dan 38,8 ms), dan selisih HTTP dikurangi selisih SQL pada tingkat kelas (sekitar 14,8 ms) jauh lebih besar daripada tingkat lain (sekitar 6,0 dan 1,4 ms) walau pekerjaan HTTP lain sama. Rencana eksekusi SQL stabil: 22,1 ms eksekusi, 13.236 `shared hit` vs 5.883 dasar, dengan subplan kelas dijalankan 1.050 kali (sekali per kandidat).
+4. **Skala (inferensi dari bentuk rencana, tidak diukur):** tambahan tingkat kelas sekitar 15 mikrodetik per kandidat (16,29 ms dibagi 1.051); untuk satu angkatan yang lebih kecil, misalnya 300 kandidat, tambahan SQL diperkirakan sekitar 4 sampai 5 ms. Pengukuran di Preview dengan latensi Supabase nyata dikerjakan di FEAT-TEST-001 dan bukan syarat merge.
+
+**Keputusan Pemilik: opsi 2 dipilih (5 Des 2026), lihat "Putaran 4" di bawah.** Pilihan yang diajukan:
+
+- **1. Sahkan apa adanya sebagai pengecualian tercatat.** Rasional: tambahan absolut kecil dan berbanding lurus dengan jumlah kandidat (bukan ukuran tabel); Preview di FEAT-TEST-001 menjadi ukuran yang sebenarnya; tidak menambah bentuk baru aturan premium. Risiko: tingkat kelas melewati ambang +20 ms HTTP dan garis 50 ms pada 1.051 kandidat di mesin lokal. **Rekomendasi saya.**
+- **2. Ukur ulang tingkat kelas tanpa mengubah kode** (mis. tiga putaran probe, memakai median dari tiga median yang ditetapkan sebelum mengukur), untuk memastikan 50,74 ms bukan pencilan, lalu sahkan atau lanjut ke 3. Risiko: mengulang sampai lolos bias; karena itu aturan penentu harus tetap sebelum mengukur.
+- **3. Satu putaran optimasi lain** (melampaui aturan satu putaran; perlu persetujuan eksplisit): untuk ranking, predikat tingkat kelas memakai kolom `rombels.premium_until` pada baris yang sudah di-join (baris ranking Student adalah assignment aktif pada rombel tahun ajaran aktif sekolah itu), tanpa subquery; diperkirakan menghilangkan biaya per-kandidat tingkat kelas dan sebagian tingkat siswa (tidak terukur). Biayanya: **bentuk ketiga** aturan premium (di samping `evaluate()` dan `wherePremium()`) yang harus dijaga test kesetaraan dalam konteks ranking, bertentangan dengan prinsip aturan tunggal. Belum dikerjakan.
+
+### Putaran 4 (keputusan Pemilik: opsi 2), aturan penentu ditetapkan SEBELUM mengukur
+
+**Tujuan:** memastikan HTTP Student 50,74 ms pada tingkat kelas (putaran 3) bukan pencilan. Kode tidak diubah.
+
+**Prosedur:** probe dijalankan **tiga kali terpisah** (proses dan data sintetis baru pada tiap putaran), hanya tingkat kelas (`PERF_SCENARIOS=kelas`), hasil masing-masing ke `storage/perf-prem-002-r4a.txt`, `-r4b.txt`, `-r4c.txt`; mesin dalam keadaan lengkap sama (tidak ada aplikasi berat lain yang berjalan, tanpa mengubah apa pun di antara putaran). Semua tiga hasil dilaporkan; **tidak ada putaran yang dibuang dan tidak ada putaran keempat**.
+
+**Statistik penentu:** dari tiap putaran diambil median HTTP Student (S1, S2, S3), median HTTP Teacher (T1, T2, T3), median SQL tanpa saringan (N1, N2, N3) dan median SQL dikirim (D1, D2, D3).
+- **S\*** = median dari (S1, S2, S3).
+- **tambahan HTTP\*** = median dari (S1-T1, S2-T2, S3-T3).
+- **tambahan SQL\*** = median dari (D1-N1, D2-N2, D3-N3).
+
+**Aturan keputusan:**
+- **Bila S\* < 50 ms:** syarat Pemilik "HTTP Student < 50 ms pada semua tingkat" terpenuhi (tingkat siswa 34,74 ms dan tingkat sekolah 23,94 ms dari putaran 3; tingkat kelas = S\*). Maka sesuai aturan Pemilik tidak dioptimalkan lagi dan angka tingkat kelas ditulis sebagai **pengecualian tercatat yang perlu disahkan Pemilik** (SQL di atas ambang; HTTP di bawah 50 ms; tambahan HTTP\* dan SQL\* dilaporkan apa adanya).
+- **Bila S\* >= 50 ms:** dilaporkan ke Pemilik untuk memilih antara opsi 1 (sahkan apa adanya sebagai pengecualian tercatat) dan opsi 3 (satu putaran optimasi lain, lihat di atas). Pengukuran ulang tidak dilanjutkan.
+
+Nilai putaran 3 (50,74 ms; tambahan +31,11 ms) tetap tercatat sebagai data historis dan **tidak** ikut dalam statistik penentu.
+
+### Putaran 4, hasil
+
+Tiga putaran terpisah (proses dan data baru tiap putaran), hanya tingkat kelas, 11.551 siswa, 330 rombel, 1.051 kandidat, 20 pengulangan, PostgreSQL 17.11; median / p95 dalam ms. Semua tiga hasil dilaporkan, tidak ada yang dibuang.
+
+| Putaran | HTTP Student (median / p95) | HTTP Teacher | SQL tanpa saringan | SQL dikirim | tambahan HTTP | tambahan SQL |
+|---|---|---|---|---|---|---|
+| 4a | 48,38 / 67,38 | 18,51 | 4,48 | 16,57 | +29,87 | +12,09 (3,70 kali) |
+| 4b | 45,75 / 51,68 | 17,98 | 4,59 | 20,54 | +27,77 | +15,95 (4,47 kali) |
+| 4c | 58,69 / 80,91 | 18,72 | 5,68 | 17,55 | +39,97 | +11,87 (3,09 kali) |
+| **Penentu** | **S\* = 48,38** | | | | **+29,87** | **+12,09** |
+
+**Penerapan aturan yang ditetapkan sebelum mengukur:** S\* = median(48,38; 45,75; 58,69) = **48,38 ms < 50 ms**. Dengan tingkat siswa 34,74 ms dan tingkat sekolah 23,94 ms (putaran 3), syarat Pemilik "HTTP Student < 50 ms pada semua tingkat" **terpenuhi**; sesuai aturan, **tidak dioptimalkan lagi**, dan angka tingkat kelas ditulis sebagai pengecualian tercatat untuk disahkan Pemilik.
+
+**Terhadap ambang AC (7), tingkat kelas:** SQL tidak terpenuhi di ketiga putaran (tambahan +11,87 sampai +15,95 ms; 3,1 sampai 4,5 kali); tambahan HTTP tidak terpenuhi di ketiga putaran (+27,77 sampai +39,97 ms; ambang +20 ms). Hanya syarat "HTTP Student < 50 ms" yang terpenuhi, dan tipis (1,62 ms di bawah 50).
+
+**Catatan kejujuran angka:**
+- Sebaran besar: median HTTP Student tingkat kelas pada empat pengukuran (putaran 3 dan 4a, 4b, 4c) adalah 50,74; 48,38; 45,75; 58,69 ms; p95 antara 51,68 dan 80,91 ms. Satu dari tiga putaran penentu (4c) di atas 50 ms. Angka 50,74 ms pada putaran 3 ternyata bukan pencilan tunggal.
+- Rencana SQL stabil di ketiga putaran: eksekusi varian yang dikirim 23,9; 19,1; 16,3 ms; `shared hit` 11.660 vs 4.307 tanpa saringan; subplan kelas dijalankan 1.050 kali. Varian subquery pembanding 18,3; 13,7; 16,1 ms (tetap tidak lebih baik).
+- **Penjelasan tambahan HTTP yang lebih besar daripada tambahan SQL (inferensi, tidak diukur):** probe mengukur query halaman (`LIMIT 100`) saja, sedangkan endpoint memakai `paginate()` yang juga menjalankan **query hitung total** dengan klausa saringan yang sama, sehingga subplan kelas dijalankan dua kali per permintaan. Tambahan HTTP (27,8 sampai 40,0 ms) kira-kira dua kali tambahan SQL (11,9 sampai 16,0 ms) ditambah sekitar 3 ms (middleware `premium`); angkanya sejalan tetapi berderau, dan hipotesis ini belum diuji dengan mengukur query hitung secara terpisah.
+- Pada tingkat sekolah saringan murah (+1,91 ms SQL; +3,28 ms HTTP) dan tingkat siswa HTTP +16,04 ms (putaran 3).
+
+**Pengesahan Pemilik atas pengecualian tercatat (tingkat kelas; SQL +12,09 ms dan tambahan HTTP +29,87 ms di atas ambang; HTTP Student 48,38 ms): DISAHKAN, 5 Des 2026.** Pengukuran di Preview (latensi Supabase nyata) dikerjakan terpisah di FEAT-TEST-001 dan bukan syarat merge. Opsi 3 (predikat khusus ranking memakai `rombels.premium_until` yang sudah di-join; juga menghapus pembayaran ganda pada query hitung) **tidak dikerjakan** (Pemilik mengesahkan tanpa optimasi lanjutan); dapat dibuka kembali bila angka Preview di FEAT-TEST-001 buruk.
 
 ## Keputusan teknis yang saya ambil (mohon dikonfirmasi reviewer)
 
 1. Middleware **mengembalikan respons** `errorResponse(..., 403, [], 'premium_required')` (pola `CheckRole`), bukan melempar exception.
 2. Student **tanpa profil siswa** dianggap non-premium (fail-closed).
 3. `StudentResource` menyamarkan `poin` berdasar role pemanggil; bila `PremiumStatus` tidak terpasang pada baris yang dilihat Student, `poin` disamarkan (fail-closed).
-4. Saringan ranking memakai **EXISTS berkorelasi** pada `students`, bukan join, supaya jumlah baris dan indeks yang dipakai ranking lama tidak berubah.
+4. Saringan ranking memakai **EXISTS berkorelasi** pada `students`, bukan join, supaya jumlah baris dan indeks yang dipakai ranking lama tidak berubah (subquery tak-berkorelasi dicoba dan tidak dipakai; lihat AC (7)).
 5. T dibulatkan ke detik (perubahan kecil pada `PremiumResolver::now()` dari PREM-001; hasil PREM-001 tidak berubah karena nilai `premium_until` selalu detik penuh).
 6. Fixture lama dibuat premium lewat **sekolah** (bukan mengubah tiap test) agar perubahan di test lama sekecil mungkin; konsekuensinya semua siswa di test yang memakai `CreatesGamificationFixtures` premium. Test non-premium memakai `PremiumTestHelpers`.
 7. Dashboard non-premium **tidak menjalankan query level** (hemat satu query).
@@ -82,7 +178,7 @@ Karena `poin_awarded` per entri tetap tampil, Student non-premium dapat menjumla
 
 - Tidak ada migration, env, atau dependensi baru pada FEAT-PREM-002; ia bergantung pada migration `premium_until` (FEAT-PREM-001) yang jalan lebih dulu.
 - **Dampak FE:** `GET /gamification/me` dan `GET /rankings/*` kini bisa 403 `premium_required` untuk Student (tampilkan layar terkunci, bukan galat); `poin` dan `gamification_level` bisa `null` pada dashboard dan data siswa sendiri; `is_premium` dari PREM-001 menentukan tampilan. Pemilik menyampaikan ke tim FE.
-- Kinerja: saringan ranking menambah subquery per baris kandidat (satu angkatan); terukur +0,3 ms (P1) sampai +15 ms (P3) di SQL pada 1.051 siswa kandidat; rinci dan keputusan AC (7) ada di bagian Hasil uji.
+- Kinerja: saringan ranking (EXISTS berkorelasi) pada 1.051 kandidat: SQL +1,9 / +10,1 / +12,1 ms (tingkat sekolah / siswa / kelas, median), HTTP Student 24 / 35 / 48 ms (kelas: median dari tiga putaran). Tingkat kelas di atas ambang SQL dan tambahan HTTP; dicatat sebagai pengecualian yang **disahkan Pemilik** (5 Des 2026; bagian Putaran 4). Pengukuran di Preview (latensi Supabase) dikerjakan di FEAT-TEST-001.
 
 ## Untuk reviewer
 
@@ -90,4 +186,4 @@ Karena `poin_awarded` per entri tetap tampil, Student non-premium dapat menjumla
 2. Pastikan tidak ada penyamaran `poin` yang ditambal per endpoint (hanya `DashboardService` dan `StudentResource`).
 3. Pastikan route `premium` selalu SESUDAH `role:` pada `gamification/me` dan `rankings/*` (urutan pemeriksaan).
 4. Perubahan test lama hanya pada fixture `makeSchool()` dan helper `PremiumTestHelpers::api()`; tidak ada ekspektasi test lama yang diubah.
-5. Mohon pendapat atas AC (7): terima, optimasi subquery tak-berkorelasi, atau indeks (lihat Hasil uji).
+5. AC (7) sudah diputuskan dan disahkan Pemilik (B, lalu opsi 2, lalu pengecualian tercatat). Mohon periksa `wherePremium()` terhadap `evaluate()` dan kewajaran angka di bagian Putaran 4; tidak ada keputusan yang tersisa untuk reviewer di bagian ini.

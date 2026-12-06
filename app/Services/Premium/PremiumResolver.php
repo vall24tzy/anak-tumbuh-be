@@ -155,7 +155,8 @@ class PremiumResolver
      * Saring $query ke siswa yang PREMIUM pada T (aturan sama dengan evaluate()): students.premium_until aktif, ATAU
      * schools.premium_until sekolah siswa aktif, ATAU rombels.premium_until dari assignment `active` siswa pada Academic
      * Year `is_active` di sekolah siswa aktif. "Aktif" = `> T` strict; NULL dan nilai kedaluwarsa tidak dihitung.
-     * Tanpa join tambahan pada $query (EXISTS berkorelasi), jadi tidak menggandakan baris.
+     * Tanpa join tambahan pada $query (EXISTS berkorelasi), jadi tidak menggandakan baris; biayanya mengikuti jumlah siswa
+     * kandidat (satu angkatan), bukan ukuran tabel (lihat catatan di dalam).
      *
      * @param EloquentBuilder|QueryBuilder $query     harus sudah memuat tabel siswa (bawaan alias `students`)
      * @param string                       $studentTable nama/alias tabel siswa pada $query (hanya huruf kecil dan _)
@@ -169,6 +170,12 @@ class PremiumResolver
         $t = self::toDb($this->moment($at));
         $s = $studentTable;
 
+        // Klausa sekolah dan kelas memakai EXISTS BERKORELASI (varian yang dipertahankan). Putaran 2 AC (7) mencoba
+        // subquery tak-berkorelasi `IN`: terukur TIDAK lebih cepat (planner memindai seluruh tabel `students` dan
+        // membangun himpunan premium dari seluruh assignment aktif, biayanya mengikuti ukuran tabel), sehingga
+        // Pemilik memutuskan kembali ke EXISTS berkorelasi (keputusan B, 5 Des 2026). Rinci dan angkanya ada di
+        // docs/team-log/FEAT-PREM-002.md; RankingPerformanceProbeTest masih memuat varian subquery sebagai pembanding.
+        // Klausa kelas: rombel dari assignment `active` pada Academic Year aktif SEKOLAH SISWA.
         $query->whereRaw(
             "(
                 {$s}.premium_until > CAST(? AS timestamp)

@@ -115,6 +115,58 @@ class PremiumResolverSqlTest extends TestCase
     }
 
     /** @test */
+    public function pindah_rombel_dua_tahun_dan_semua_null_sama_dengan_php(): void
+    {
+        $t = $this->t();
+        $school = $this->fxSchool('SD Pindah');
+        $year = $this->fxAcademicYear($school);
+        $oldYear = AcademicYear::create([
+            'school_id' => $school->id, 'name' => '2025/2026',
+            'start_date' => '2025-07-01', 'end_date' => '2026-06-30', 'is_active' => false,
+        ]);
+
+        $premA = $this->fxRombel($school, $year, 'VII-A');        // premium
+        $nonB = $this->fxRombel($school, $year, 'VII-B');         // tidak premium
+        $premC = $this->fxRombel($school, $year, 'VII-C');        // premium
+        $nonD = $this->fxRombel($school, $year, 'VII-D');         // tidak premium
+        $oldPrem = $this->fxRombel($school, $oldYear, 'VI-A');    // premium, tahun TIDAK aktif
+        $oldNon = $this->fxRombel($school, $oldYear, 'VI-B');     // tidak premium, tahun TIDAK aktif
+
+        foreach ([$premA, $premC, $oldPrem] as $r) {
+            $this->setUntil('rombels', $r->id, $t->addDays(30));
+        }
+
+        // S1: pindah dari rombel premium (assignment ended) ke rombel non-premium -> TIDAK premium.
+        $s1 = $this->extraStudent($school, sprintf('53%08d', 1), $premA);
+        StudentClassAssignment::where('student_id', $s1->id)->update(['status' => 'ended']);
+        $this->fxStudentAssignment($s1, $nonB);
+
+        // S2: pindah dari rombel non-premium ke rombel premium -> premium.
+        $s2 = $this->extraStudent($school, sprintf('53%08d', 2), $nonD);
+        StudentClassAssignment::where('student_id', $s2->id)->update(['status' => 'ended']);
+        $this->fxStudentAssignment($s2, $premC);
+
+        // S3: assignment aktif di rombel premium TAHUN LAMA dan di rombel non-premium tahun aktif -> TIDAK premium.
+        $s3 = $this->extraStudent($school, sprintf('53%08d', 3), $oldPrem);
+        $this->fxStudentAssignment($s3, $nonB);
+
+        // S4: assignment aktif di rombel premium tahun aktif dan di rombel non-premium tahun lama -> premium.
+        $s4 = $this->extraStudent($school, sprintf('53%08d', 4), $premA);
+        $this->fxStudentAssignment($s4, $oldNon);
+
+        // S5: semua tingkat NULL, ada assignment aktif -> TIDAK premium.
+        $s5 = $this->extraStudent($school, sprintf('53%08d', 5), $nonB);
+
+        $sql = $this->sqlPremiumIds();
+
+        $this->assertSame($this->phpPremiumIds(), $sql, 'varian SQL dan PHP harus sama persis');
+        $this->assertSame([$s2->id, $s4->id], $sql);
+        $this->assertNotContains($s1->id, $sql);
+        $this->assertNotContains($s3->id, $sql);
+        $this->assertNotContains($s5->id, $sql);
+    }
+
+    /** @test */
     public function nama_tabel_siswa_yang_tidak_valid_ditolak(): void
     {
         $this->expectException(\InvalidArgumentException::class);
