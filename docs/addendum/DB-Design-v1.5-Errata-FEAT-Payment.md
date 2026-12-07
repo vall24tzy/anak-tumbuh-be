@@ -1,6 +1,6 @@
 # DB Design v1.5 — Errata: FEAT — pembayaran premium mandiri (tiga tabel baru)
 
-Status: **DRAF FEAT-DOC-003** (Orang 2), 5 Des 2026. Belum direview Orang 1. Dokumen pasangan: `API-Contract-v1.3-Addendum-FEAT-Payment.md` (keputusan K-1 s/d K-8 **dijawab Pemilik 5 Des 2026: setuju dengan semua rekomendasi**, bagian 12 di sana; errata ini sudah memakainya). Dasar: `SoT-Amendment-FEAT-DF01-DF22.md` bagian 1 (DF-14, DF-16, DF-17, DF-19, DF-21; DF-20 ditunda, DF-22 terbuka), `DB-Design-v1.5-Errata-FEAT.md` (tabel pembayaran ditulis di sini; `students.premium_until` sudah ada), DB Design v1.5 §5.16 (`audit_logs`). Sifat: **tiga tabel baru**, **tidak ada kolom lama yang diubah atau dihapus** (pada K-1 = A). Hanya jalur **uang sungguhan** yang menunggu DF-20; tabel dan kodenya boleh dibangun dan diuji dengan `FakeGateway`.
+Status: **DRAF FEAT-DOC-003, revisi 2** (Orang 2), 5 Des 2026. Revisi 2 menyesuaikan `payment_url` (boleh `NULL` sementara), `failure_reason`, dan arti `rejected_inquiry_mismatch` dengan koreksi review Orang 1 (T-1, T-3); belum diperiksa ulang Orang 1. Dokumen pasangan: `API-Contract-v1.3-Addendum-FEAT-Payment.md` (keputusan K-1 s/d K-8 **dijawab Pemilik 5 Des 2026: setuju dengan semua rekomendasi**, bagian 12 di sana; errata ini sudah memakainya). Dasar: `SoT-Amendment-FEAT-DF01-DF22.md` bagian 1 (DF-14, DF-16, DF-17, DF-19, DF-21; DF-20 ditunda, DF-22 terbuka), `DB-Design-v1.5-Errata-FEAT.md` (tabel pembayaran ditulis di sini; `students.premium_until` sudah ada), DB Design v1.5 §5.16 (`audit_logs`). Sifat: **tiga tabel baru**, **tidak ada kolom lama yang diubah atau dihapus** (pada K-1 = A). Hanya jalur **uang sungguhan** yang menunggu DF-20; tabel dan kodenya boleh dibangun dan diuji dengan `FakeGateway`.
 
 ## 1. Tabel baru
 
@@ -35,13 +35,13 @@ Tidak ada `DELETE` pada tingkat aplikasi (paket dinonaktifkan). Seeder dua paket
 | `gateway` | `varchar(30)` | tidak | | | kode penyedia yang dipakai (`fake` pada test) |
 | `gateway_order_id` | `varchar(64)` | tidak | | UNIQUE | referensi yang **dibuat BE** dan dikirim ke penyedia; kunci pencocokan webhook |
 | `gateway_reference` | `varchar(100)` | ya | `NULL` | | id transaksi milik penyedia (bila ada) |
-| `payment_url` | `varchar(2048)` | ya | `NULL` | | URL halaman bayar milik penyedia; hanya dikembalikan saat `pending` |
+| `payment_url` | `varchar(2048)` | ya | `NULL` | | URL halaman bayar milik penyedia; hanya dikembalikan saat `pending`. Boleh `NULL` sementara untuk pesanan `pending` yang pembuatan transaksinya belum berhasil; dipulihkan POST berikutnya (idempoten) atau berakhir `expired` |
 | `expires_at` | `timestamp` | tidak | | | `created_at + TTL` (K-2) |
 | `paid_at` | `timestamp` | ya | `NULL` | | |
 | `activated_from` | `timestamp` | ya | `NULL` | | titik mulai perpanjangan (`max(T, premium_until siswa)`); hanya `paid` |
 | `activated_until` | `timestamp` | ya | `NULL` | | nilai `students.premium_until` yang ditetapkan pesanan ini; hanya `paid` |
 | `gateway_checked_at` | `timestamp` | ya | `NULL` | | terakhir kali BE memeriksa status ke penyedia (pembatas verifikasi saat baca) |
-| `failure_reason` | `varchar(30)` | ya | `NULL` | | mis. `gateway_create_failed`, `gateway_failed`; tidak berisi data pribadi |
+| `failure_reason` | `varchar(30)` | ya | `NULL` | | mis. `gateway_rejected` (penyedia menolak permanen pembuatan transaksi), `gateway_failed` (penyedia melaporkan gagal); tidak berisi data pribadi |
 | `created_at`, `updated_at` | `timestamp` | ya | | | |
 
 **Indeks:**
@@ -66,7 +66,7 @@ Tabel idempotensi dan jejak penolakan. Hanya event dengan **tanda tangan terveri
 | `gateway_order_id` | `varchar(64)` | ya | `NULL` | | yang dikirim penyedia (untuk penelusuran event yang tidak cocok) |
 | `gateway_status` | `varchar(20)` | tidak | | CHECK `IN ('paid','failed','expired','pending')` | status netral hasil adapter |
 | `amount_idr` | `bigint` | ya | `NULL` | | nominal pada webhook |
-| `outcome` | `varchar(40)` | tidak | | CHECK `IN ('processed','ignored','rejected_order_not_found','rejected_amount_mismatch','rejected_inquiry_mismatch')` | hasil pemrosesan |
+| `outcome` | `varchar(40)` | tidak | | CHECK `IN ('processed','ignored','rejected_order_not_found','rejected_amount_mismatch','rejected_inquiry_mismatch')` | hasil pemrosesan; `rejected_inquiry_mismatch` = inquiry mengonfirmasi paid tetapi nominal berbeda (penolakan permanen); inquiry gagal atau belum paid **tidak** menulis baris |
 | `occurred_at` | `timestamp` | ya | `NULL` | | waktu kejadian menurut penyedia |
 | `received_at` | `timestamp` | tidak | | | waktu BE menerima (T) |
 | `created_at`, `updated_at` | `timestamp` | ya | | | |

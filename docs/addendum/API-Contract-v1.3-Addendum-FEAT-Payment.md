@@ -1,6 +1,6 @@
 # API Contract v1.3 — Addendum: FEAT — pembayaran premium mandiri (paket, pesanan, webhook)
 
-Status: **DRAF FEAT-DOC-003** (Orang 2), 5 Des 2026. Belum direview Orang 1. Keputusan **K-1 s/d K-8** (bagian 12) **dijawab Pemilik 5 Des 2026: setuju dengan semua rekomendasi**; isi dokumen ini sudah memakainya (tanda tangan tertulis menyusul, pola DF-01 s/d DF-22). Dasar: `SoT-Amendment-FEAT-DF01-DF22.md` bagian 1 (DF-09, DF-14, DF-16, DF-17, DF-19, DF-21; **DF-20 ditunda dan DF-22 terbuka**), addendum `API-Contract-v1.3-Addendum-FEAT-Premium.md` (bagian 1, 3.6, 5), `DB-Design-v1.5-Errata-FEAT-Payment.md` (dokumen pasangan), API Contract v1.3 §7, §9, §10, §26, dan Task Board Fitur v1.8 (FEAT-PAY-001, FEAT-PAY-002, FEAT-PAY-004, FE-PAY-001 s/d FE-PAY-004). Sifat perubahan: endpoint dan tabel **baru**; tidak ada perilaku endpoint lama yang berubah. Satu-satunya titik temu dengan fitur premium: pembayaran menulis `students.premium_until` (tingkat siswa) sebagai aksi SYSTEM.
+Status: **DRAF FEAT-DOC-003, revisi 2** (Orang 2), 5 Des 2026. Revisi 2 memuat tiga koreksi review Orang 1 (**T-1, T-2, T-3**, bagian 4.1, 7.1, 7.2, 10, 11, 13) dan penegasan pemotongan ke detik penuh; **belum diperiksa ulang Orang 1**. Keputusan **K-1 s/d K-8** (bagian 12) **dijawab Pemilik 5 Des 2026: setuju dengan semua rekomendasi**; isi dokumen ini sudah memakainya (tanda tangan tertulis menyusul, pola DF-01 s/d DF-22). Dasar: `SoT-Amendment-FEAT-DF01-DF22.md` bagian 1 (DF-09, DF-14, DF-16, DF-17, DF-19, DF-21; **DF-20 ditunda dan DF-22 terbuka**), addendum `API-Contract-v1.3-Addendum-FEAT-Premium.md` (bagian 1, 3.6, 5), `DB-Design-v1.5-Errata-FEAT-Payment.md` (dokumen pasangan), API Contract v1.3 §7, §9, §10, §26, dan Task Board Fitur v1.8 (FEAT-PAY-001, FEAT-PAY-002, FEAT-PAY-004, FE-PAY-001 s/d FE-PAY-004). Sifat perubahan: endpoint dan tabel **baru**; tidak ada perilaku endpoint lama yang berubah. Satu-satunya titik temu dengan fitur premium: pembayaran menulis `students.premium_until` (tingkat siswa) sebagai aksi SYSTEM.
 
 **Dokumen ini tidak bergantung pada penyedia pembayaran (DF-22).** Semua yang spesifik penyedia (format body webhook, nama header tanda tangan, algoritma tanda tangan, URL API, nama field) berada di balik interface `PaymentGateway` dan ditulis di FEAT-PAY-004. Pengujian FEAT-PAY-001 dan FEAT-PAY-002 memakai `FakeGateway`. **Uang sungguhan tidak boleh diterima** sebelum DF-20 diputuskan dan FEAT-HOST-001 selesai (D-32, D-33).
 
@@ -15,7 +15,7 @@ Status: **DRAF FEAT-DOC-003** (Orang 2), 5 Des 2026. Belum direview Orang 1. Kep
 
 ## 2. Waktu, uang, dan status
 
-- Semua waktu: ISO 8601 UTC dengan akhiran `Z` (sama dengan `qr_regenerated_at` dan `premium_until`); kolom bertipe `timestamp` tanpa zona waktu, nilai UTC, resolusi detik. Waktu acuan "sekarang" (**T**) = `PremiumResolver::now()` (UTC, detik penuh). FE menampilkan dalam Asia/Jakarta (FE-PAY-003); BE tidak.
+- Semua waktu: ISO 8601 UTC dengan akhiran `Z` (sama dengan `qr_regenerated_at` dan `premium_until`); kolom bertipe `timestamp` tanpa zona waktu, nilai UTC, resolusi detik. Waktu acuan "sekarang" (**T**) = `PremiumResolver::now()` (UTC, detik penuh). **Pecahan detik tidak pernah disimpan** (addendum Premium bagian 3, keputusan teknis 2 FEAT-PREM-001): T, `premium_until`, `activated_from`, dan `activated_until` selalu detik penuh. FE menampilkan dalam Asia/Jakarta (FE-PAY-003); BE tidak.
 - Uang: bilangan bulat **rupiah** (`price_idr`, `amount_idr`), tanpa desimal; mata uang tetap IDR.
 - Status pesanan (`premium_orders.status`): `pending`, `paid`, `expired`, `failed`.
 
@@ -65,7 +65,9 @@ Siswa tidak melihat rujukan penyedia dan tidak melihat data sensitif apa pun (FE
 - Role: **hanya Student**; Super Admin, Headmaster, Teacher 403 `forbidden`; tanpa token 401. Tanpa middleware `premium`. Throttle: **10 per menit per akun** lewat middleware khusus setelah `jwt` dan `role` (pola `ThrottlePasswordChange`), 429 `rate_limit_exceeded`.
 - Body: `{ "plan_id": 1 }`. **Hanya `plan_id`.** Field `amount`, `price`, `price_idr`, `duration_days`, `student_id`, atau field lain ikut dikirim: 422 `field_not_accepted` (tidak diabaikan diam-diam; nominal tidak pernah dari klien).
 - `plan_id` tidak ada: 422 `validation_failed` (rule `exists`; pola N-1). Paket ada tetapi nonaktif: 422 `plan_not_available`.
-- Alur: (1) tandai `expired` pesanan `pending` milik siswa yang sudah lewat `expires_at`; (2) bila siswa sudah punya pesanan **`pending` untuk paket yang sama**, kembalikan pesanan itu (**200**, bukan 201; K-5); (3) bila tidak, buat baris `pending` (nominal dan durasi disalin dari paket, `gateway_order_id` dibuat BE, `expires_at = T + TTL`, TTL dari konfigurasi, bawaan 24 jam; K-2) dan **commit**; (4) panggil `PaymentGateway::createTransaction` **di luar transaksi database**; (5) simpan `payment_url` dan `gateway_reference`. Bila (4) gagal: pesanan ditandai `failed` (`failure_reason = gateway_create_failed`) dan respons **502 `payment_gateway_error`**; tidak ada pesanan `pending` tanpa `payment_url`.
+- Alur: (1) tandai `expired` pesanan `pending` milik siswa yang sudah lewat `expires_at`; (2) bila siswa sudah punya pesanan **`pending` untuk paket yang sama** dan belum lewat `expires_at`, ambil pesanan itu (K-5): bila `payment_url` sudah terisi kembalikan apa adanya (**200**, bukan 201); bila `payment_url` **masih kosong** (permintaan sebelumnya putus di tengah), ulangi langkah (4) dan (5) untuk pesanan itu lalu kembalikan (200); (3) bila tidak ada, buat baris `pending` (nominal dan durasi disalin dari paket, `gateway_order_id` dibuat BE, `expires_at = T + TTL`, TTL dari konfigurasi, bawaan 24 jam; K-2) dan **commit**; (4) panggil `PaymentGateway::createTransaction` **di luar transaksi database**; (5) simpan `payment_url` dan `gateway_reference`.
+- **`createTransaction` wajib idempoten per `gatewayOrderId`** (kewajiban adapter, diuji pada test kontrak yang sama untuk `FakeGateway` dan adapter nyata): pemanggilan ulang dengan `gatewayOrderId` yang sama mengembalikan transaksi dan URL yang sama (adapter yang penyedianya menjawab "id ganda" mengambil transaksi yang ada lewat `inquire` atau pencarian), tidak membuat transaksi kedua.
+- **Kegagalan pada langkah (4):** adapter membedakan **penolakan permanen** penyedia (mis. nominal di bawah minimum; `GatewayRejectedException`) dari **kegagalan sementara atau tidak pasti** (jaringan, batas waktu, 5xx). Penolakan permanen: pesanan ditandai `failed` (`failure_reason = gateway_rejected`) dan respons **422 `payment_gateway_error`**. Kegagalan sementara: pesanan **tetap `pending` tanpa `payment_url`** (transaksi mungkin sudah ada di penyedia; menandai `failed` bisa membuat transaksi yatim yang nanti dibayar), respons **502 `payment_gateway_error`**, dan POST berikutnya mengulang langkah (4) (idempoten) dan mengisi URL. **Invariant:** pesanan `pending` tanpa `payment_url` hanya bersifat sementara; ia dipulihkan oleh POST berikutnya, atau berakhir `expired` saat `expires_at` bila tidak pernah pulih; POST tidak pernah mengembalikan pesanan dengan URL kosong sebagai hasil sukses.
 - Dua permintaan serentak: indeks unik parsial `(student_id, plan_id) WHERE status = 'pending'` menjamin satu pesanan; permintaan yang kalah membaca dan mengembalikan pesanan pemenang (200). Diuji dengan permintaan ganda.
 - Respons 201 (baru) atau 200 (dipakai ulang): `{ "data": { ...order, bentuk Student } }`.
 - Siswa yang sudah premium lewat kelas atau sekolah **boleh** membeli (K-6); pembelian hanya memperpanjang tingkat siswa. Siswa yang tidak aktif (lifecycle) tidak sampai ke sini (middleware sesi, F-14).
@@ -168,7 +170,7 @@ Contoh bersifat ilustratif (nilai dan teks `message` mengikuti implementasi; ben
 |---|---|
 | `pending → paid` | status **paid** dikonfirmasi penyedia (inquiry) dan `amount_idr` sama; aktivasi bagian 7 |
 | `pending → expired` | T ≥ `expires_at`, dihitung saat dibaca (tanpa penjadwal), atau penyedia melaporkan kedaluwarsa |
-| `pending → failed` | penyedia melaporkan gagal, dibatalkan, atau ditolak; atau pembuatan transaksi gagal (`gateway_create_failed`) |
+| `pending → failed` | penyedia melaporkan gagal, dibatalkan, atau ditolak; atau penyedia **menolak permanen** pembuatan transaksi (`gateway_rejected`); kegagalan sementara saat membuat transaksi **tidak** mengubah status |
 | `expired → paid`, `failed → paid` | **uang yang benar-benar masuk selalu diaktifkan** bila penyedia mengonfirmasi paid dan nominal cocok (K-3) |
 | `paid → apa pun` | **tidak ada.** Webhook `failed`, `expired`, atau `pending` untuk pesanan `paid` diabaikan (tidak merusak status) |
 | `failed → expired`, `expired → failed` | tidak ada |
@@ -194,7 +196,10 @@ Urutan pemrosesan (FEAT-PAY-002). **Aturan inti: baris event ditulis dalam trans
 4. Pesanan dicari lewat `gatewayOrderId`: tidak ada → event dicatat `rejected_order_not_found` dan **422 `order_not_found`**.
 5. **Pencocokan nominal:** `amountIdr` pada webhook harus sama dengan `premium_orders.amount_idr`; bila beda → event dicatat `rejected_amount_mismatch` dan **422 `amount_mismatch`**; pesanan **tidak berubah**.
 6. Status `pending` pada webhook: event dicatat `ignored`, 200. Status `failed` dan `expired`: diterapkan hanya bila pesanan `pending` (bagian 5; event dicatat `processed`), selain itu event dicatat `ignored`, 200. Penerapan dan pencatatan event dilakukan dalam satu transaksi.
-7. Status `paid`: **inquiry ke penyedia** (`PaymentGateway::inquire`) **di luar transaksi**; status harus **paid** dan nominal harus sama dengan pesanan. Tidak cocok: event dicatat `rejected_inquiry_mismatch` dan **422 `amount_mismatch`**. Inquiry gagal (jaringan, batas waktu): **503 tanpa mencatat event apa pun**, sehingga percobaan ulang penyedia diproses utuh (aman, idempoten).
+7. Status `paid`: **inquiry ke penyedia** (`PaymentGateway::inquire`) **di luar transaksi**. Tiga kemungkinan hasil:
+   - (a) **paid dan nominal sama** dengan pesanan: lanjut ke aktivasi (butir 8);
+   - (b) **paid tetapi nominal berbeda**: satu-satunya **penolakan permanen**: event dicatat `rejected_inquiry_mismatch` dan **422 `amount_mismatch`**; pesanan tidak berubah;
+   - (c) **inquiry gagal** (jaringan, batas waktu) **atau penyedia belum menyatakan paid** (pending, tidak ada, atau status lain): **503 tanpa mencatat event apa pun**, sehingga pengiriman ulang penyedia diproses utuh. Webhook bertanda tangan yang menyatakan paid **tidak boleh ditolak permanen** hanya karena inquiry belum mengonfirmasi (jeda propagasi di penyedia wajar): itu membuat kiriman ulang dianggap duplikat dan uang yang masuk tidak pernah diaktifkan, bertentangan dengan K-3. Bila inquiry tidak pernah menyatakan paid sampai penyedia berhenti mengulang, pesanan tetap `pending` dan dapat diaktifkan kemudian oleh verifikasi saat baca (bagian 4.3, idempoten) atau diperiksa operator.
 8. **Aktivasi** (bagian 7.2), yang menulis event `processed` di dalam transaksinya; lalu **200** `outcome = "processed"`.
 
 Bentrok pada kunci unik `(gateway, event_id)` saat menulis (dua pengiriman event yang sama bersamaan) diperlakukan sebagai duplikat: transaksi yang kalah dibatalkan tanpa efek dan menjawab 200 `duplicate`.
@@ -205,7 +210,7 @@ Respons sukses: `{ "data": { "outcome": "processed" } }` (`processed`, `duplicat
 `DB::transaction` dengan penguncian baris (`lockForUpdate`) pada **pesanan** lalu **siswa**, dalam urutan tetap (pesanan, siswa) supaya dua webhook bersamaan tidak saling menimpa dan tidak deadlock. Dipanggil dari webhook (bagian 7.1) dan dari verifikasi saat baca (bagian 4.3); keduanya memakai kode yang sama:
 
 1. Baca ulang pesanan terkunci. Sudah `paid` → batalkan tanpa efek (idempoten); webhook menjawab `outcome = "duplicate"`.
-2. `from = max(T, students.premium_until)` (`premium_until` kosong dianggap T); `until = from + duration_days` (dari **salinan pada pesanan**); tulis `students.premium_until = until` (lewat query langsung, bukan `$fillable`).
+2. `from = max(T, students.premium_until)` (`premium_until` kosong dianggap T); `until = from + duration_days` (dari **salinan pada pesanan**; penambahan hari kalender UTC); karena T dan `premium_until` sudah detik penuh, `from` dan `until` juga detik penuh dan pecahan detik tidak pernah muncul atau disimpan; tulis `students.premium_until = until` (lewat query langsung, bukan `$fillable`).
 3. Pesanan: `status = paid`, `paid_at = T`, `activated_from = from`, `activated_until = until`.
 4. Tulis event `processed` (hanya bila aktivasi berasal dari webhook; verifikasi saat baca tidak membuat event).
 5. **Setelah commit:** audit `premium_order_paid` (bagian 8), non-blocking (D-16).
@@ -232,7 +237,7 @@ Aksi baru pada `audit_logs` (errata DB Payment bagian 2; semua ≤ 50 karakter):
 | `error.code` | HTTP | Dipicu saat |
 |---|---|---|
 | `plan_not_available` | 422 | `POST /premium/orders`: paket ada tetapi nonaktif |
-| `payment_gateway_error` | 502 | `POST /premium/orders`: pembuatan transaksi di penyedia gagal |
+| `payment_gateway_error` | 502 atau 422 | `POST /premium/orders`: pembuatan transaksi di penyedia gagal; **502** untuk kegagalan sementara (pesanan tetap `pending`, dipulihkan POST berikutnya), **422** untuk penolakan permanen penyedia (pesanan `failed`); juga 503 bila `fake` dipakai di `APP_ENV=production` (bagian 10) |
 | `invalid_signature` | 401 | `POST /webhooks/payment`: tanda tangan salah atau hilang |
 | `order_not_found` | 422 | webhook: `gatewayOrderId` tidak dikenal |
 | `amount_mismatch` | 422 | webhook atau inquiry: nominal atau status tidak cocok dengan pesanan |
@@ -244,13 +249,14 @@ Kode yang sudah ada dan dipakai: `validation_failed`, `field_not_accepted`, `pro
 - Kunci penyedia (sandbox dan production) dan rahasia webhook **hanya dari env**; tidak ada di repo, log, respons, atau `.env.example` selain nama variabel kosong. Nama variabel generik: `PAYMENT_GATEWAY` (`fake` atau kode penyedia), `PAYMENT_ORDER_TTL_MINUTES` (bawaan 1440), `PAYMENT_RETURN_URL`; variabel spesifik penyedia ditulis di FEAT-PAY-004.
 - Tidak ada data kartu, nama atau kontak pembayar, atau payload mentah webhook di database dan log. `payment_webhook_events` hanya menyimpan field netral (errata DB).
 - `payment_url` adalah URL milik penyedia; dikembalikan hanya kepada pemilik pesanan dan Super Admin, dan hanya saat `pending`.
+- **`FakeGateway` pada endpoint publik (T-2):** `PAYMENT_GATEWAY=fake` tidak boleh membuka premium tanpa pembayaran. (1) `FakeGateway::verifyWebhook` **tetap memverifikasi tanda tangan** (HMAC-SHA256 atas body mentah, header `X-Fake-Signature`, rahasia dari env `PAYMENT_FAKE_WEBHOOK_SECRET`, perbandingan `hash_equals`); rahasia kosong berarti **semua event ditolak** (401 `invalid_signature`); test memakai rahasia acak sendiri. (2) **`fake` dilarang bila `APP_ENV=production`**: resolver gateway menolak (pembuatan pesanan 503 `payment_gateway_error`, webhook 503), sehingga `fake` tidak pernah menerima event di produksi; di Preview `fake` hanya aktif bila `APP_ENV` bukan `production` dan rahasia terisi. (3) Runbook rilis (FEAT-RELEASE-001) memeriksa bahwa `PAYMENT_GATEWAY` bukan `fake` pada lingkungan yang menerima uang. (4) `.env.example` mencantumkan `PAYMENT_GATEWAY=fake` hanya sebagai nilai lokal, dengan rahasia kosong.
 - Endpoint webhook publik: **review keamanan oleh Orang 2** (catatan board FEAT-PAY-002). Tidak ada CORS, tanpa JWT, throttle per IP, verifikasi tanda tangan sebelum tulis apa pun.
 - Tidak ada penjadwal, tidak ada antrean; satu-satunya kerja di luar request adalah panggilan HTTP ke penyedia.
 - Rilis: migration tabel pembayaran jalan **sebelum** deploy kode (pola F-31, errata DB Payment bagian 4). Domain production HTTPS yang stabil dibutuhkan untuk webhook (FEAT-HOST-001).
 
 ## 11. Antarmuka `PaymentGateway` (acuan implementasi, bukan kontrak HTTP)
 
-Tiga operasi, semuanya netral terhadap penyedia; `FakeGateway` (FEAT-PAY-001) dan adapter nyata (FEAT-PAY-004) lolos **test kontrak yang sama**:
+Tiga operasi, semuanya netral terhadap penyedia; `FakeGateway` (FEAT-PAY-001) dan adapter nyata (FEAT-PAY-004) lolos **test kontrak yang sama**, termasuk: `createTransaction` idempoten per `gatewayOrderId` (bagian 4.1), `verifyWebhook` menolak tanda tangan salah, dan `FakeGateway` tidak aktif di produksi (bagian 10):
 
 | Operasi | Masukan | Hasil |
 |---|---|---|
@@ -273,13 +279,13 @@ Batas waktu panggilan keluar pendek (bawaan 3 detik); kegagalan jaringan **tidak
 | **K-7** | Penandaan refund pada pesanan | **Tidak ada pada v1** (DF-21 apa adanya: Super Admin hanya mengurangi `premium_until`; pesanan tetap `paid`) | status atau label `refunded` oleh Super Admin |
 | **K-8** | Audit perubahan paket oleh Super Admin | **Ya** (`premium_plan_create`, `premium_plan_update`; menyangkut uang) | tanpa audit |
 
-Keputusan teknis yang saya ambil dan **bukan** keputusan bisnis (mohon dikonfirmasi reviewer): body `POST /premium/orders` menolak field selain `plan_id` (422 `field_not_accepted`); paket tanpa paginasi; kedaluwarsa dipersistenkan secara malas saat baca; verifikasi ke penyedia saat `GET /orders/{id}` (60 detik dan 30 detik); event webhook hanya dicatat bila tanda tangan terverifikasi; payload mentah tidak disimpan; kode respons webhook (401, 422, 503, 200); throttle 10 per menit per akun dan 120 per menit per IP; `price_idr` minimum 1; urutan penguncian pesanan lalu siswa.
+Keputusan teknis yang saya ambil dan **bukan** keputusan bisnis (mohon dikonfirmasi reviewer): body `POST /premium/orders` menolak field selain `plan_id` (422 `field_not_accepted`); paket tanpa paginasi; kedaluwarsa dipersistenkan secara malas saat baca; verifikasi ke penyedia saat `GET /orders/{id}` (60 detik dan 30 detik); event webhook hanya dicatat bila tanda tangan terverifikasi; payload mentah tidak disimpan; kode respons webhook (401, 422, 503, 200); throttle 10 per menit per akun dan 120 per menit per IP; `price_idr` minimum 1; urutan penguncian pesanan lalu siswa; (revisi 2) kegagalan sementara membuat transaksi membiarkan pesanan `pending` tanpa URL dan memulihkannya lewat POST berikutnya; inquiry belum-paid dijawab 503 (bukan penolakan permanen); `FakeGateway` bertanda tangan HMAC dan dilarang di `APP_ENV=production`.
 
 ## 13. Test yang diwajibkan (acuan reviewer)
 
 **FEAT-PAY-001** (semua dengan `FakeGateway`, tanpa jaringan):
 - paket: Student melihat hanya paket aktif; Super Admin semua; HM dan Teacher 403; tanpa token 401; `POST`/`PATCH` hanya Super Admin; `code` tidak berubah (`protected_field`); kode ganda 422; perubahan harga tidak mengubah pesanan lama; audit `premium_plan_*` hanya bila berubah;
-- `POST /premium/orders`: hanya Student (SA, HM, Teacher 403); nominal dibaca dari database dan field `amount` ditolak 422 `field_not_accepted`; paket nonaktif 422 `plan_not_available`; `plan_id` tidak ada 422; **permintaan ganda serentak menghasilkan satu pesanan** (200 untuk yang kedua); pesanan `pending` kedaluwarsa tidak dipakai ulang dan pesanan baru dibuat; kegagalan gateway → pesanan `failed` dan 502 tanpa pesanan `pending` tersisa; throttle 429;
+- `POST /premium/orders`: hanya Student (SA, HM, Teacher 403); nominal dibaca dari database dan field `amount` ditolak 422 `field_not_accepted`; paket nonaktif 422 `plan_not_available`; `plan_id` tidak ada 422; **permintaan ganda serentak menghasilkan satu pesanan** (200 untuk yang kedua); pesanan `pending` kedaluwarsa tidak dipakai ulang dan pesanan baru dibuat; kegagalan sementara gateway → 502 dan pesanan tetap `pending` tanpa URL, **POST berikutnya mengulang `createTransaction` (idempoten) dan mengisi URL tanpa membuat transaksi kedua**, pesanan tanpa URL yang tidak pulih berakhir `expired`; penolakan permanen gateway → `failed` (`gateway_rejected`) dan 422; `createTransaction` idempoten pada test kontrak; throttle 429;
 - `GET /premium/orders`: Student hanya milik sendiri, Super Admin semua dengan filter; paginasi; `pending` lewat `expires_at` tampil `expired` dan tersimpan `expired`; `payment_url` hanya saat `pending`; field Student tidak memuat rujukan penyedia;
 - `GET /premium/orders/{id}`: pesanan siswa lain 404; verifikasi saat webhook tertunda (paid dari inquiry mengaktifkan premium sekali; gateway tidak terjangkau tidak menjadi galat);
 - tidak ada rahasia di respons dan log; `$fillable` tidak memuat `premium_until`.
@@ -287,13 +293,14 @@ Keputusan teknis yang saya ambil dan **bukan** keputusan bisnis (mohon dikonfirm
 **FEAT-PAY-002**:
 - tanda tangan salah → 401 `invalid_signature`, tanpa baris event dan tanpa efek;
 - webhook yang sama dua kali → premium diperpanjang **sekali** (diuji); event berbeda untuk pesanan yang sama yang sudah `paid` juga tidak memperpanjang;
-- `order_not_found` dan `amount_mismatch` → 422, event dicatat, pesanan tidak berubah; inquiry tidak cocok ditolak; **inquiry gagal → 503 tanpa baris event, dan pengiriman ulang event yang sama diproses utuh dan mengaktifkan premium sekali**;
+- `order_not_found` dan `amount_mismatch` → 422, event dicatat, pesanan tidak berubah; inquiry tidak cocok ditolak; **inquiry gagal ATAU belum paid → 503 tanpa baris event, dan pengiriman ulang event yang sama diproses utuh dan mengaktifkan premium sekali; hanya nominal inquiry yang berbeda ditolak permanen (422, `rejected_inquiry_mismatch`)**;
 - urutan terbalik: `failed`/`expired`/`pending` setelah `paid` tidak menurunkan status; `paid` setelah `expired` atau `failed` mengaktifkan (K-3);
 - perpanjangan: dari `max(T, premium_until siswa)` ditambah durasi salinan; siswa dengan `premium_until` lewat memakai T; bayar lagi sebelum habis menambah dari akhir lama; `activated_from`/`activated_until` benar;
 - **dua webhook bersamaan** untuk pesanan yang sama tidak saling menimpa (penguncian pesanan lalu siswa);
 - premium aktif pada request siswa berikutnya dengan token yang sama; kelas dan sekolah tidak berubah;
 - audit `premium_order_paid` dengan aktor siswa, `target_user_id`, `entity_type = premium_order`, `entity_id`; audit gagal tidak membatalkan aktivasi;
-- throttle webhook; body mentah dipakai untuk verifikasi; tidak ada payload atau rahasia di log.
+- throttle webhook; body mentah dipakai untuk verifikasi; tidak ada payload atau rahasia di log;
+- **`FakeGateway` (T-2):** webhook tanpa tanda tangan atau dengan tanda tangan salah → 401 tanpa efek; rahasia env kosong → semua event ditolak; `fake` dengan `APP_ENV=production` → tidak melayani (503); event yang sama dengan tanda tangan benar → diproses.
 
 ## 14. Untuk penggabungan ke API Contract v1.4
 
