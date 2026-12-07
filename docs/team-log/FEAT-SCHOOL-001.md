@@ -17,7 +17,7 @@ Test baru memeriksa: skema (varchar 100, nullable, tanpa `premium_until`), `$fil
 Lokal Orang 1 (terminal λ, PHP 8.3.30, `.env` ada, `DB_HOST=127.0.0.1`), 4 Des 2026:
 - Cabang non-audit (`deploy/feat-school-001`, commit 54e1637): suite penuh **718 passed (4555 assertions)**, 0 gagal, 341,94 dtk. Angka 718 adalah test yang LULUS (bukan hanya jumlah test); 695 baseline ditambah 23 test baru.
 - Cabang gabungan dengan audit (`deploy/feat-school-001-audit`): 740 passed (4673 assertions); lihat `FEAT-SCHOOL-001-audit.md`.
-- Reviewer (laporan review silang Orang 2, 4 Des 2026): 713 warnings, 5 passed (4555 assertions), 0 gagal pada cabang non-audit; label warning karena `.env` tidak ada di folder uji, bukan karena kode.
+- Hasil Pemilik (dilaporkan dalam review silang Orang 2, 4 Des 2026; folder deploy tanpa `.env`, variabel sesi diisi manual): 713 warnings, 5 passed (4555 assertions), 0 gagal pada cabang non-audit; label warning karena itu, bukan kegagalan test.
 
 Sebelumnya, di sandbox (bukan komputer Orang 1):
 Dijalankan di sandbox (PHP 8.3.6, PostgreSQL 16, `vendor/` dari `composer.lock`), bukan di komputer Orang 1.
@@ -40,7 +40,7 @@ Laporan lengkap: `FEAT-SCHOOL-001-review-silang.md` (Orang 2). Dibaca dari diff 
 | # | Pemeriksaan | Hasil |
 |---|---|---|
 | 1 | Hanya berkas task ini yang berubah (`git diff --stat`) | **OK.** Sembilan berkas: `CreateSchoolRequest`, `UpdateSchoolRequest`, `SchoolResource`, `School`, `SchoolService`, migration baru, `docs/addendum/FEAT-SCHOOL-001.md`, team log, `SchoolKecamatanKabupatenTest`. Tidak ada berkas di luar cakupan task. |
-| 2 | `php artisan test` penuh hijau | **OK.** Lokal Orang 1: 718 passed (4555 assertions), 0 gagal. Reviewer: 713 warnings, 5 passed (4555 assertions), 0 gagal (718 test; label warning karena `.env` tidak ada di folder uji). Hasil di team log sebelumnya (sandbox, 710 lulus dan 8 gagal) sudah digantikan hasil lokal. |
+| 2 | `php artisan test` penuh hijau | **OK.** Lokal Orang 1: 718 passed (4555 assertions), 0 gagal. Hasil Pemilik (folder deploy tanpa `.env`, variabel sesi diisi manual; label warning karena itu, bukan kegagalan test): 713 warnings, 5 passed (4555 assertions), 0 gagal (718 test). Hasil di team log sebelumnya (sandbox, 710 lulus dan 8 gagal) sudah digantikan hasil lokal. |
 | 3 | "Minimal salah satu" memakai `array_key_exists`, bukan `required_without` | **OK.** `UpdateSchoolRequest::withValidator()` memeriksa `array_key_exists` pada `$this->all()` untuk ketiga field; tidak ada `required_without`. `name` menjadi `sometimes|required`, jadi `name: null` atau `""` tetap 422. |
 | 4 | `premium_until` tidak ada di `$fillable`, `$allowed`, resource, maupun migration | **OK.** Hanya muncul di komentar yang melarangnya. `$fillable` menambah tepat `kecamatan` dan `kabupaten`; `$allowed` menjadi `['name','kecamatan','kabupaten']`. |
 | 5 | Tidak ada perubahan `AuditLogService`, `AuditLog`, atau `audit_logs` | **OK.** Pada cabang non-audit tidak ada satu pun berkasnya di diff. Audit kecamatan dan kabupaten dikerjakan di cabang `deploy/feat-school-001-audit`. |

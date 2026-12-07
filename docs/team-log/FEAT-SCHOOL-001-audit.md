@@ -31,7 +31,7 @@ Dijalankan di lokal Orang 1 (terminal λ, PHP 8.3, 4 Des 2026):
 - `php artisan test --filter=SchoolKecamatanKabupatenAuditTest`: 14 passed (95 assertions).
 - `php artisan test` penuh: **740 passed (4673 assertions)**, 0 gagal, durasi 170,84 dtk. Cocok dengan perkiraan 718 + 8 (FEAT-AUDIT-001) + 14.
 - Test sekolah lama (`SchoolKecamatanKabupatenTest` dan lainnya) tercakup dalam suite penuh dan hijau.
-- Susulan 290f11c (dua teks pesan dan dokumen): `php artisan test --filter=SchoolKecamatanKabupaten` = 37 passed (326 assertions) di lokal Orang 1. Suite penuh pasca-susulan: lihat baris 2 tabel review (hasil reviewer).
+- Susulan 290f11c (dua teks pesan dan dokumen): `php artisan test --filter=SchoolKecamatanKabupaten` = 37 passed (326 assertions) di lokal Orang 1. Suite penuh pasca-susulan: lihat baris 2 tabel review (hasil Pemilik).
 - Uji mutasi (opsional) belum dilakukan.
 
 ## Catatan rilis
@@ -46,7 +46,7 @@ Laporan lengkap: `FEAT-SCHOOL-001-audit-review-silang.md` (Orang 2). Dibaca dari
 | # | Pemeriksaan | Hasil |
 |---|---|---|
 | 1 | Hanya berkas task ini yang berubah (`git diff --stat` terhadap `deploy/feat-school-001`, setelah audit-001 di-merge) | **OK.** Dua belas berkas: lima dari merge audit-001 (`AuditLog.php`, `AuditLogService.php`, migration `audit_logs`, `AuditLogEntityColumnsTest`, team log `FEAT-AUDIT-001`) dan tujuh milik task ini (`SchoolService`, `SchoolController` hanya teks pesan, addendum `FEAT-SCHOOL-001`, team log `FEAT-SCHOOL-001`, team log `FEAT-SCHOOL-001-audit`, `SchoolKecamatanKabupatenAuditTest` baru, `SchoolKecamatanKabupatenTest` hanya komentar). Tidak ada berkas di luar cakupan. |
-| 2 | `php artisan test` penuh hijau | **OK.** Lokal Orang 1: 740 passed (4673 assertions), 0 gagal; filter 14 passed (95 assertions). Hasil reviewer (dilaporkan Orang 2): 735 warnings, 5 passed (4673 assertions), 0 gagal (740 tes; label warning karena `.env` tidak ada di folder uji). Konsistensi angka: 718 + 8 + 14 = 740 tes; 4555 + 23 + 95 = 4673 assertion. |
+| 2 | `php artisan test` penuh hijau | **OK.** Lokal Orang 1: 740 passed (4673 assertions), 0 gagal; filter 14 passed (95 assertions). Hasil Pemilik (folder deploy tanpa `.env`, variabel sesi diisi manual; label warning karena itu, bukan kegagalan test): 735 warnings, 5 passed (4673 assertions), 0 gagal (740 tes). Konsistensi angka: 718 + 8 + 14 = 740 tes; 4555 + 23 + 95 = 4673 assertion. |
 | 3 | Flag berubah dihitung sebelum `save()`; audit ditulis setelah commit, di luar closure transaksi | **OK.** `$nameChanged`, `$kecamatanChanged`, `$kabupatenChanged` dihitung dengan `isDirty()` sebelum penyimpanan; ketiga `record()` berada sesudah blok transaksi. Ada test `audit_ditulis_setelah_transaksi_simpan_commit_bukan_di_dalam_closure_transaksi`. |
 | 4 | `school_name_update` tetap tanpa `entity_*`; `POST /schools` tetap tanpa audit | **OK.** `record($actor, 'school_name_update')` tidak berubah; `store()` tidak ada di diff; test `post_schools_tetap_tidak_menulis_audit_walau_kecamatan_dan_kabupaten_dikirim`. |
 | 5 | Tidak ada perubahan `AuditLogService`, `AuditLog`, atau `audit_logs` oleh task ini | **OK, dibuktikan.** Isi tambahan keempat berkas audit-001 dibandingkan baris demi baris dengan patch FEAT-AUDIT-001 asli: identik; satu-satunya beda adalah team log `FEAT-AUDIT-001`. |
