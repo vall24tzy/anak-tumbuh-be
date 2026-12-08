@@ -25,7 +25,7 @@ Sebelumnya, di sandbox (bukan komputer Orang 1):
 
 ## Keputusan di luar spesifikasi: penguncian baris (`FOR UPDATE`)
 
-**Status: keputusan teknis Orang 1, perlu konfirmasi Pemilik.** Addendum QR/School bagian 1 dan DF-05 tidak menyebut penguncian; yang tertulis hanya satu transaksi dan atomik. Penguncian ditambahkan di `QrCardService::issueForRombel()` untuk menutup satu celah: dua permintaan hampir bersamaan pada rombel yang sama (mis. klik ganda lewat dua tab, atau dua guru) bisa sama-sama menerbitkan token untuk siswa yang sama dan saling membatalkan token yang baru dibuat.
+**Status: keputusan teknis Orang 1, disahkan Pemilik (SoT-Amendment bagian 8).** Addendum QR/School bagian 1 dan DF-05 tidak menyebut penguncian; yang tertulis hanya satu transaksi dan atomik. Penguncian ditambahkan di `QrCardService::issueForRombel()` untuk menutup satu celah: dua permintaan hampir bersamaan pada rombel yang sama (mis. klik ganda lewat dua tab, atau dua guru) bisa sama-sama menerbitkan token untuk siswa yang sama dan saling membatalkan token yang baru dibuat.
 
 Cara kerjanya, dan syarat yang dijaga (dari review Orang 2):
 
@@ -39,7 +39,7 @@ Konsekuensi yang diterima:
 - Selama transaksi (0,13 dtk untuk 40 siswa dan 0,63 dtk untuk 200 siswa di sandbox) baris siswa itu tidak bisa diubah proses lain (mis. `PATCH /students/{id}`, lifecycle). Waktu ke Supabase belum diukur (lihat bawah).
 - `POST /qr-tokens/{student_id}/regenerate` (satuan) TIDAK mengambil kunci ini, jadi regenerate satuan yang tepat bersamaan dengan kartu sekelas pada siswa yang sama bisa saling menimpa (yang terakhir menang, token yang pertama tidak berlaku). Tidak ditutup di task ini.
 - Belum ada test dengan dua koneksi paralel sungguhan; test saat ini hanya membuktikan logika dalam satu proses (lihat "Belum bisa dipastikan").
-  Bila Pemilik menolak penguncian: hapus baris `lockForUpdate()` di `QrCardService`; spesifikasi (satu transaksi, atomik) tetap terpenuhi.
+  Bila kelak penguncian dicabut: hapus baris `lockForUpdate()` di `QrCardService`; spesifikasi (satu transaksi, atomik) tetap terpenuhi.
 
 ## Belum bisa dipastikan
 
