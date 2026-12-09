@@ -1,6 +1,6 @@
 # DB Design v1.5 — Errata: FEAT — pembayaran premium mandiri (tiga tabel baru)
 
-Status: **DRAF FEAT-DOC-003, revisi 2** (Orang 2), 5 Des 2026. Revisi 2 menyesuaikan `payment_url` (boleh `NULL` sementara), `failure_reason`, dan arti `rejected_inquiry_mismatch` dengan koreksi review Orang 1 (T-1, T-3); belum diperiksa ulang Orang 1. Dokumen pasangan: `API-Contract-v1.3-Addendum-FEAT-Payment.md` (keputusan K-1 s/d K-8 **dijawab Pemilik 5 Des 2026: setuju dengan semua rekomendasi**, bagian 12 di sana; errata ini sudah memakainya). Dasar: `SoT-Amendment-FEAT-DF01-DF22.md` bagian 1 (DF-14, DF-16, DF-17, DF-19, DF-21; DF-20 ditunda, DF-22 terbuka), `DB-Design-v1.5-Errata-FEAT.md` (tabel pembayaran ditulis di sini; `students.premium_until` sudah ada), DB Design v1.5 §5.16 (`audit_logs`). Sifat: **tiga tabel baru**, **tidak ada kolom lama yang diubah atau dihapus** (pada K-1 = A). Hanya jalur **uang sungguhan** yang menunggu DF-20; tabel dan kodenya boleh dibangun dan diuji dengan `FakeGateway`.
+Status: **DRAF FEAT-DOC-003, revisi 3** (Orang 2), 5 Des 2026, dasar revisi 2 (commit `ef4fadf`). Revisi 3 pada errata ini: penamaan keputusan **KP-1 s/d KP-8**, dan penegasan `outcome = ignored` (pesanan yang sudah `paid` menerima webhook lagi, tanpa inquiry); **tidak ada perubahan skema**. Belum diperiksa ulang Orang 1.
 
 ## 1. Tabel baru
 
@@ -13,7 +13,7 @@ Konvensi sama dengan tabel lain: nama jamak `snake_case`, `id bigint` auto-incre
 | `id` | `bigint` | tidak | auto | PK | |
 | `code` | `varchar(30)` | tidak | | UNIQUE | `monthly`, `yearly`, dan seterusnya; tidak dapat diubah setelah dibuat |
 | `name` | `varchar(100)` | tidak | | | nama tampilan |
-| `duration_days` | `integer` | tidak | | CHECK `1..3650` | durasi dalam hari tetap (K-4) |
+| `duration_days` | `integer` | tidak | | CHECK `1..3650` | durasi dalam hari tetap (KP-4) |
 | `price_idr` | `bigint` | tidak | | CHECK `> 0` | rupiah, bilangan bulat |
 | `is_active` | `boolean` | tidak | `true` | | paket nonaktif tidak tampil untuk Student dan tidak bisa dipesan |
 | `created_at`, `updated_at` | `timestamp` | ya | | | |
@@ -36,7 +36,7 @@ Tidak ada `DELETE` pada tingkat aplikasi (paket dinonaktifkan). Seeder dua paket
 | `gateway_order_id` | `varchar(64)` | tidak | | UNIQUE | referensi yang **dibuat BE** dan dikirim ke penyedia; kunci pencocokan webhook |
 | `gateway_reference` | `varchar(100)` | ya | `NULL` | | id transaksi milik penyedia (bila ada) |
 | `payment_url` | `varchar(2048)` | ya | `NULL` | | URL halaman bayar milik penyedia; hanya dikembalikan saat `pending`. Boleh `NULL` sementara untuk pesanan `pending` yang pembuatan transaksinya belum berhasil; dipulihkan POST berikutnya (idempoten) atau berakhir `expired` |
-| `expires_at` | `timestamp` | tidak | | | `created_at + TTL` (K-2) |
+| `expires_at` | `timestamp` | tidak | | | `created_at + TTL` (KP-2) |
 | `paid_at` | `timestamp` | ya | `NULL` | | |
 | `activated_from` | `timestamp` | ya | `NULL` | | titik mulai perpanjangan (`max(T, premium_until siswa)`); hanya `paid` |
 | `activated_until` | `timestamp` | ya | `NULL` | | nilai `students.premium_until` yang ditetapkan pesanan ini; hanya `paid` |
@@ -65,8 +65,8 @@ Tabel idempotensi dan jejak penolakan. Hanya event dengan **tanda tangan terveri
 | `order_id` | `bigint` | ya | `NULL` | FK `premium_orders.id` ON DELETE RESTRICT | kosong bila pesanan tidak ditemukan |
 | `gateway_order_id` | `varchar(64)` | ya | `NULL` | | yang dikirim penyedia (untuk penelusuran event yang tidak cocok) |
 | `gateway_status` | `varchar(20)` | tidak | | CHECK `IN ('paid','failed','expired','pending')` | status netral hasil adapter |
-| `amount_idr` | `bigint` | ya | `NULL` | | nominal pada webhook |
-| `outcome` | `varchar(40)` | tidak | | CHECK `IN ('processed','ignored','rejected_order_not_found','rejected_amount_mismatch','rejected_inquiry_mismatch')` | hasil pemrosesan; `rejected_inquiry_mismatch` = inquiry mengonfirmasi paid tetapi nominal berbeda (penolakan permanen); inquiry gagal atau belum paid **tidak** menulis baris |
+| `amount_idr` | `bigint` | ya | `NULL` | | nominal pada webhook; **boleh kosong** untuk status selain `paid` (hanya status `paid` yang wajib dicocokkan nominalnya) |
+| `outcome` | `varchar(40)` | tidak | | CHECK `IN ('processed','ignored','rejected_order_not_found','rejected_amount_mismatch','rejected_inquiry_mismatch')` | hasil pemrosesan; `ignored` = event tidak mengubah apa pun (status `pending` dari penyedia, perpindahan status yang sudah tidak berlaku, atau **pesanan sudah `paid`**: dicatat tanpa inquiry dan tanpa memperpanjang premium); `rejected_inquiry_mismatch` = inquiry mengonfirmasi paid tetapi nominal berbeda (penolakan permanen); inquiry gagal atau belum paid **tidak** menulis baris |
 | `occurred_at` | `timestamp` | ya | `NULL` | | waktu kejadian menurut penyedia |
 | `received_at` | `timestamp` | tidak | | | waktu BE menerima (T) |
 | `created_at`, `updated_at` | `timestamp` | ya | | | |
@@ -79,14 +79,14 @@ Tabel idempotensi dan jejak penolakan. Hanya event dengan **tanda tangan terveri
 
 ## 2. Perubahan pada tabel yang sudah ada
 
-**Tidak ada perubahan skema** (K-1 = A). Dua penyesuaian nilai:
+**Tidak ada perubahan skema** (KP-1 = A). Dua penyesuaian nilai:
 
 - `students.premium_until`: ditulis juga oleh aktivasi pembayaran (service pembayaran, query langsung; tetap bukan `$fillable`). Kolom dan arti nilainya tidak berubah.
 - `audit_logs.entity_type` (varchar 30, sudah ada dari FEAT-AUDIT-001): nilai baru **`premium_plan`** dan **`premium_order`** (keduanya ≤ 30 karakter). Nilai lama (`student`, `rombel`, `school`) tidak berubah. `AuditLog` mendapat konstanta `ENTITY_PREMIUM_PLAN` dan `ENTITY_PREMIUM_ORDER` (pola `ENTITY_STUDENT`); tidak ada perubahan skema atau `$fillable` tambahan.
 
 Aksi audit baru (semua ≤ 50 karakter): `premium_order_paid`, `premium_plan_create`, `premium_plan_update` (Contract Payment bagian 8).
 
-**Alternatif yang tidak dipilih (K-1 = B**, aktor kosong untuk aksi SYSTEM): migration tambahan membuat `audit_logs.actor_user_id` **nullable** mengikuti preseden F-31 (`make_audit_logs_target_user_id_nullable`), dengan test skema dan `AuditLogService::record()` menerima aktor `null` pada aksi sistem. Tidak dipakai: Pemilik memutuskan K-1 = A.
+**Alternatif yang tidak dipilih (KP-1 = B**, aktor kosong untuk aksi SYSTEM): migration tambahan membuat `audit_logs.actor_user_id` **nullable** mengikuti preseden F-31 (`make_audit_logs_target_user_id_nullable`), dengan test skema dan `AuditLogService::record()` menerima aktor `null` pada aksi sistem. Tidak dipakai: Pemilik memutuskan KP-1 = A.
 
 ## 3. Aturan nilai yang berlaku pada tingkat database
 
@@ -106,4 +106,4 @@ Aksi audit baru (semua ≤ 50 karakter): `premium_order_paid`, `premium_plan_cre
 
 ## 5. Dampak ke dokumen lain
 
-`db-gap-analysis.md`: satu catatan baru (aksi SYSTEM pada `audit_logs`, jawaban K-1). Matrix: baris #78 s/d #82 dan Business Rules #32 s/d #35 sudah ada di `Authorization_Matrix_ANAKTUMBUH_v5_4_DRAF_2.xlsx` (Contract Payment bagian 15). `DB-Design-v1.5-Errata-FEAT.md`: tidak berubah (rujukan "ditulis terpisah di FEAT-DOC-003" kini terpenuhi oleh berkas ini).
+`db-gap-analysis.md`: satu catatan baru (aksi SYSTEM pada `audit_logs`, jawaban KP-1). Matrix: baris #78 s/d #82 dan Business Rules #32 s/d #35 sudah ada di `Authorization_Matrix_ANAKTUMBUH_v5_4_DRAF_2.xlsx` (Contract Payment bagian 15). `DB-Design-v1.5-Errata-FEAT.md`: tidak berubah (rujukan "ditulis terpisah di FEAT-DOC-003" kini terpenuhi oleh berkas ini).
