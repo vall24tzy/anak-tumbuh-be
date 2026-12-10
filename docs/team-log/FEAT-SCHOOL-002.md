@@ -22,6 +22,7 @@ Pembanding dari sandbox (bukan hasil sah; PHP 8.3.6, PostgreSQL 16):
 
 ## Hal yang perlu diketahui
 - **Dasar dokumen belum lengkap** (addendum bagian 4): task belum ada di Task Board v1.9, Matrix v5.4 DRAF_2 belum punya baris View via `/auth/me`, penegasan A1 belum di SoT-Amendment, addendum Peninjau masih DRAF. Dikerjakan atas persetujuan Pemilik.
+  - **Pembaruan 10 Des 2026:** keempat gap sudah ditutup di dokumen (Board v2.0, Matrix #83, SoT bagian 10 di `feat/doc-003` 9148d4c, addendum DRAF v2 di cabang ini, 75143e7). Semuanya masih DRAF dan belum tertanda; detail di addendum bagian 4.
 - **Temuan baru di luar task ini (untuk Orang 2):** `PremiumEndpointsTest::premium_until_bukan_fillable_dan_tidak_masuk_allowlist` gagal pada gabungan SCHOOL-001 + PREM-001 karena komentar di `UpdateSchoolRequest.php` baris 15 memuat kata `premium_until`. Patch MERGE-FIX yang ada hanya menangani dua test SCHOOL-001. Tidak saya ubah di cabang ini (di luar cakupan).
 - **Koreksi redaksi DRAF addendum Peninjau bagian 3 (untuk Orang 2):** DRAF menulis "relasi `school` sudah dimuat untuk `GET /auth/me`". Di kode tidak ada eager load: `AuthController::me()` memanggil `AuthService::me()` yang hanya membungkus `MeResource`, sehingga `headmaster`/`teacher` lalu `school` dimuat malas. Kesimpulan tidak berubah (tidak ada query baru, karena model `School` diambil utuh), tetapi redaksinya perlu diperbaiki.
 - Cabang null untuk staf tanpa profil hanya bisa diuji langsung pada resource (lewat HTTP ditolak 403 oleh gerbang `jwt`).

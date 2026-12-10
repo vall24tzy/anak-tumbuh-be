@@ -45,11 +45,14 @@ Uji mutasi (sandbox): (a) pada kode lama 4 dari 7 test baru gagal (3 lainnya mem
 
 ## 4. Catatan dasar dokumen (gap yang diketahui)
 
-- Task belum ada di Task Board Fitur v1.9 (addendum Peninjau menyebutnya masuk v2.0).
-- Authorization Matrix v5.4 DRAF_2 belum memuat baris "School Kecamatan/Kabupaten, View via GET /auth/me" (addendum Peninjau bagian 2: ditambah setelah revisi 3 FEAT-DOC-003). #71 hanya mengatur pengubahan oleh Super Admin.
-- Penegasan A1 belum tertulis di SoT-Amendment-FEAT (bagian 7 hanya mengatur isi kartu).
-- Addendum Peninjau berstatus DRAF dan belum ada di repositori.
-Kode ditulis sesuai addendum DRAF atas persetujuan Pemilik; bila dokumen akhir berbeda, hanya `staffSchoolData()` yang perlu disesuaikan.
+Status pada 8 Des 2026 (saat kode ditulis) dan pembaruan 10 Des 2026 (semua gap sudah ditutup di dokumen, tetapi seluruhnya masih DRAF):
+
+- Task belum ada di Task Board Fitur v1.9 (addendum Peninjau menyebutnya masuk v2.0). **Pembaruan 10 Des:** FEAT-SCHOOL-002 ada di Task Board Fitur v2.0 (DRAF).
+- Authorization Matrix v5.4 DRAF_2 belum memuat baris "School Kecamatan/Kabupaten, View via GET /auth/me". #71 hanya mengatur pengubahan oleh Super Admin. **Pembaruan 10 Des:** Matrix v5.4 DRAF_2 kini memuat baris #83 (View School Kecamatan & Kabupaten via GET /auth/me; Headmaster dan Teacher ALLOW, Student DENY; status DRAF).
+- Penegasan A1 belum tertulis di SoT-Amendment-FEAT (bagian 7 hanya mengatur isi kartu). **Pembaruan 10 Des:** A1 menjadi bagian 10 SoT-Amendment-FEAT-DF01-DF22.md di `feat/doc-003` (9148d4c); dilaporkan, tanda tangan tertulis menyusul.
+- Addendum Peninjau berstatus DRAF dan belum ada di repositori. **Pembaruan 10 Des:** DRAF v2 sudah di cabang ini (75143e7) pada `docs/addendum/API-Contract-v1.3-Addendum-FEAT-Auth-Me-School.md`; masih DRAF.
+
+Kode ditulis sesuai addendum DRAF atas persetujuan Pemilik; bila dokumen akhir berbeda, hanya `staffSchoolData()` yang perlu disesuaikan. Redaksi DRAF v2 bagian 3 ("dibaca lazy") sudah mengikuti koreksi Orang 1; kode tidak berubah.
 
 ## 5. Catatan merge (hasil merge percobaan, sandbox, bukan lokal Orang 1)
 
@@ -70,6 +73,6 @@ Urutan merge: setelah FEAT-AUDIT-001 dan FEAT-SCHOOL-001 (cabang ini bertumpu pa
 ## 6. Dampak ke dokumen lain
 
 - API Contract v1.4 (saat rilis): ubah baris shape `GET /auth/me` pada F-25 dan INTEG-ME-001 agar `school` Headmaster/Teacher memuat empat kunci.
-- Matrix: baris baru View via `GET /auth/me` (Peninjau/Orang 2). Tidak diubah di task ini.
+- Matrix: baris baru View via `GET /auth/me` kini #83 (DRAF, ditulis Peninjau/Orang 2). Tidak diubah di task ini.
 - Panduan Alur Kerja (FEAT-DOC-002): bagian 5.7 (`/auth/me`).
 - FE: FE-QR-001 dan FE-QR-002 membaca `kecamatan` dan `kabupaten` kartu satuan dari `GET /auth/me`; sebaiknya memanggil ulang sebelum membuat kartu.
