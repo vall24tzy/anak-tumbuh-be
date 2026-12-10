@@ -1,10 +1,10 @@
-# SoT-Amendment-DEPLOY-D35-Penegasan-Repo-Publik (DRAF, belum tertanda)
+# SoT-Amendment-DEPLOY-D35-Penegasan-Repo-Publik (ditandatangani Pemilik 10 Des 2026)
 
 **Tanggal draf:** 9 Des 2026 · **Pemilik project:** Faisal Nisrina (Pemilik = Orang 2) · **Cabang (K6):** `docs/d35-public-repo` · **Sifat:** berkas **baru**. Tidak mengedit `SoT-Amendment-DEPLOY-D26-D33.md` yang sudah tertanda (bagian 10 dan 12, 10 Nov 2026).
 
 **Peringatan asal-usul:** handoff v1 menyebut ada berkas bernama `SoT-Amendment-DEPLOY-D35-Penegasan-Repo-Publik.md`. Berkas itu **tidak ada** di repo dan tidak diterima Peninjau. Dokumen ini dibuat baru dari keputusan Pemilik dan fakta yang diperiksa. **Dokumen ini tidak mengklaim isi berkas lama itu.**
 
-## 1. Keputusan Pemilik (dilaporkan; tanda tangan tertulis menyusul)
+## 1. Keputusan Pemilik (dilaporkan; ditandatangani Pemilik 10 Des 2026)
 
 Repo GitHub **tetap publik**. Jangan mengubah visibilitasnya tanpa persetujuan eksplisit baru dari Pemilik.
 
@@ -58,4 +58,6 @@ Handoff v1 menyebut penegasan repo publik awal mensyaratkan repo diprivatkan seb
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| Bagian 1 (repo tetap publik; mitigasi bagian 4) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| Bagian 1 (repo tetap publik; mitigasi bagian 4) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
+
+**Catatan pencatatan tanda tangan:** nama dan tanggal pada baris persetujuan dokumen ini dimasukkan oleh Claude Peninjau atas instruksi tertulis eksplisit Pemilik (percakapan Peninjau, 10 Des 2026). Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi Pemilik tersebut dan riwayat commit repo.
