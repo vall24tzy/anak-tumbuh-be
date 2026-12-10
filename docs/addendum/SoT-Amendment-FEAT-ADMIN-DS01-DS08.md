@@ -1,12 +1,12 @@
-# SoT-Amendment-FEAT-ADMIN-DS01-DS08 (DRAF, belum tertanda)
+# SoT-Amendment-FEAT-ADMIN-DS01-DS08 (ditandatangani Pemilik 10 Des 2026)
 
-**Revisi v2 (9 Des 2026, Peninjau), cabang (K6): `docs/feat-admin`.** Memuat jawaban Pemilik atas K4 dan klarifikasinya, persetujuan DS-06 dan DS-07, pencatatan eksplisit pembalikan keputusan FINAL (bagian 3a), dan daftar informasi yang belum terverifikasi (bagian 5a). Belum ditandatangani; persetujuan lisan ini bukan izin merge atau rilis Production.
+**Revisi v2 (9 Des 2026, Peninjau), cabang (K6): `docs/feat-admin`.** Memuat jawaban Pemilik atas K4 dan klarifikasinya, persetujuan DS-06 dan DS-07, pencatatan eksplisit pembalikan keputusan FINAL (bagian 3a), dan daftar informasi yang belum terverifikasi (bagian 5a). Ditandatangani Pemilik 10 Des 2026; penandatanganan ini bukan izin merge atau rilis Production.
 
 **Tanggal draf:** 8 Des 2026 · **Pemilik project:** Faisal Nisrina (Pemilik = Orang 2; juga Super Admin yang menjalankan fitur ini) · **Persetujuan:** hanya Pemilik (DF-02) · **Posisi dalam hierarki:** sejajar `SoT-Amendment-FEAT-DF01-DF22.md`. Dokumen ini hanya mengubah hal yang disebut di bagian 3; semua keputusan DF-xx lain tetap berlaku.
 
 Berkas ini mencatat **fitur tambahan Super Admin**: Pemilik, sebagai Super Admin, membantu sekolah mana pun (dan memudahkan pemasaran) dengan memasukkan atau mengimpor siswa, menerbitkan kartu QR per kelas, dan mencetak ulang kartu yang hilang. Dibuat sebagai dokumen baru agar jelas bahwa ini fitur baru yang resmi dan dibicarakan dengan Pemilik, bukan koreksi diam-diam atas DF-xx. Perubahan kontrak ditulis **di berkas ini juga** (bagian 2) supaya task dapat dikerjakan tanpa addendum terpisah.
 
-## 1. Keputusan (dijawab Pemilik 8 Des 2026; dilaporkan, tanda tangan tertulis menyusul)
+## 1. Keputusan (dijawab Pemilik 8 Des 2026; ditandatangani Pemilik 10 Des 2026)
 
 | ID | Keputusan | Sumber |
 |---|---|---|
@@ -116,12 +116,14 @@ Super Admin memegang kredensial login anak SD dari banyak sekolah (kartu QR). Ti
 - **Limiter global regenerate dan `TRUSTED_PROXIES` (E4, Orang 2).**
 - **Waktu respons kartu sekelas untuk rombel besar di Supabase:** belum diukur (masuk FEAT-TEST-001).
 - **Nomor baris Matrix yang baru:** belum ditetapkan; diisi saat Matrix diperbarui setelah revisi 3 DOC-003.
-- **Persetujuan K4, DS-06, dan DS-07** tercatat dari pesan Pemilik; tanggal persisnya tidak dicatat dan tanda tangan tertulis belum ada.
+- **Persetujuan K4, DS-06, dan DS-07** tercatat dari pesan Pemilik; tanggal persisnya tidak dicatat; ditandatangani Pemilik 10 Des 2026.
 
 ## 6. Persetujuan
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| DS-01 s/d DS-08 (bagian 1) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| DS-01 s/d DS-08 (bagian 1) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 
-K4 (termasuk klarifikasi), DS-06, dan DS-07 telah dijawab Pemilik (dilaporkan). Tanda tangan tertulis belum ada dan tidak dianggap diberikan oleh pembaruan dokumen ini.
+K4 (termasuk klarifikasi), DS-06, dan DS-07 dijawab Pemilik dan ditandatangani 10 Des 2026. Informasi yang belum terverifikasi pada bagian 5a (E7 dan E8) tetap berstatus belum terverifikasi saat penandatanganan.
+
+**Catatan pencatatan tanda tangan:** nama dan tanggal pada baris persetujuan dokumen ini dimasukkan oleh Claude Peninjau atas instruksi tertulis eksplisit Pemilik (percakapan Peninjau, 10 Des 2026). Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi Pemilik tersebut dan riwayat commit repo.
