@@ -78,6 +78,12 @@ Butir ini muncul saat FEAT-DOC-001 ditulis (lihat `FEAT-DOC-001.md` bagian 3) da
 | K-3 | Audit untuk rombel dan sekolah wajib mencatat identitas entitas yang diubah. | Menambah kewajiban pada DF-08 dan DF-09: `audit_logs` mendapat kolom `entity_type` dan `entity_id` (perubahan skema; task FEAT-AUDIT-001). Mengubah catatan "gap diterima" (D-16) khusus untuk aksi baru ini. |
 | K-4 | Tidak ada pembatasan horizon tanggal berakhirnya premium. | Menegaskan DF-14. |
 
+**Persetujuan bagian 6:**
+
+| Keputusan | Disetujui oleh | Tanggal |
+|---|---|---|
+| K-1 s/d K-4 (bagian 6; FEAT-DOC-001) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+
 ## 7. Penegasan Pemilik: kabupaten pada kartu QR (2 Des 2026, dilaporkan; tanda tangan tertulis menyusul)
 
 Menyempurnakan DF-06 (bagian 1 tidak diubah). Isi kartu menjadi: judul "Kartu laporan kebiasaan anak hebat", nama siswa, kelas, nama SD, **nama kecamatan, nama kabupaten**, dan QR; tetap tanpa NISN, foto, dan logo.
@@ -89,6 +95,12 @@ Menyempurnakan DF-06 (bagian 1 tidak diubah). Isi kartu menjadi: judul "Kartu la
 | Hak akses | Super Admin saja, pada `POST /schools` dan `PATCH /schools/{id}`. Amandemen D-09 dan Matrix #65 (DF-06) kini mencakup `kecamatan` dan `kabupaten`. Matrix #71 menjadi "Update School Kecamatan & Kabupaten". |
 | Audit | Action baru `school_kabupaten_update` (pola D-15, hanya bila berubah) dengan identitas sekolah (`entity_type = school`, `entity_id`, K-3). |
 | Cakupan tugas | Tidak ada task backend baru: FEAT-SCHOOL-001 mencakup kedua kolom dalam satu migration. Tugas FE: FE-SCH-001, FE-QR-001, FE-QR-003. |
+
+**Persetujuan bagian 7:**
+
+| Keputusan | Disetujui oleh | Tanggal |
+|---|---|---|
+| Penegasan kabupaten pada kartu QR (bagian 7) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
 
 ## 8. Penegasan Pemilik: penguncian baris pada kartu QR sekelas (disahkan Pemilik; tanggal dan tanda tangan tertulis menyusul)
 
@@ -113,9 +125,15 @@ Menyempurnakan DF-05 (satu transaksi, gagal = tidak ada token berubah) dan DF-07
 | Cakupan tugas | Tidak ada task baru. FEAT-QR-001 sudah memuat penguncian. FEAT-TEST-001 mencakup uji manual dan pengukuran di atas. |
 | Dokumen yang perlu disesuaikan | `docs/addendum/FEAT-QR-001.md` (butir "Penguncian baris") dan `docs/team-log/FEAT-QR-001.md` masih menulis "menunggu konfirmasi Pemilik"; ubah menjadi "disahkan Pemilik, SoT-Amendment bagian 8". |
 
+**Persetujuan bagian 8:**
+
+| Keputusan | Disetujui oleh | Tanggal |
+|---|---|---|
+| Penguncian baris kartu QR sekelas, `FOR UPDATE` (bagian 8) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+
 ## 9. Keputusan pembayaran premium mandiri (FEAT-DOC-003; dijawab Pemilik 5 Des 2026, dilaporkan; tanda tangan tertulis menyusul)
 
-Menyempurnakan DF-16, DF-17, DF-19, dan DF-21 dan menutup "catatan teknis" aktor audit aksi sistem pada bagian 3 (bagian 1 sampai 8 tidak diubah; bagian 5 tidak diubah). Keputusan ini muncul saat FEAT-DOC-003 ditulis; teks lengkap dan dampaknya ada di `API-Contract-v1.3-Addendum-FEAT-Payment.md` (bagian 12) dan `DB-Design-v1.5-Errata-FEAT-Payment.md`. Penamaan **KP-1 sampai KP-8** dipakai agar tidak tertukar dengan K-1 sampai K-4 pada bagian 6.
+Menyempurnakan DF-16, DF-17, DF-19, dan DF-21 dan menutup "catatan teknis" aktor audit aksi sistem pada bagian 3 (bagian 1 sampai 8 tidak diubah selain penambahan baris persetujuan pada bagian 6, 7, dan 8; bagian 5 tidak diubah). Keputusan ini muncul saat FEAT-DOC-003 ditulis; teks lengkap dan dampaknya ada di `API-Contract-v1.3-Addendum-FEAT-Payment.md` (bagian 12) dan `DB-Design-v1.5-Errata-FEAT-Payment.md`. Penamaan **KP-1 sampai KP-8** dipakai agar tidak tertukar dengan K-1 sampai K-4 pada bagian 6.
 
 | Butir | Keputusan | Alasan singkat | Alternatif yang tidak dipilih |
 |---|---|---|---|
@@ -141,3 +159,25 @@ Menyempurnakan DF-16, DF-17, DF-19, dan DF-21 dan menutup "catatan teknis" aktor
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
 | KP-1 s/d KP-8 dan butir tambahan (bagian 9) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+
+## 10. Penegasan Pemilik: kecamatan dan kabupaten pada profil Headmaster dan Teacher, GET /auth/me (A1; dilaporkan; tanda tangan tertulis menyusul)
+
+Menyempurnakan DF-06 dan DF-04 (bagian 1 dan bagian 7 tidak diubah). Kartu QR memuat nama kecamatan dan kabupaten sekolah (DF-06, bagian 7). Kartu satuan dibuat lewat `POST /qr-tokens/{student_id}/regenerate` yang hanya mengembalikan `qr_payload` (DF-04), sedangkan Teacher tidak punya jalur baca data wilayah sekolah: `GET /schools` dan `GET /schools/{id}` khusus Super Admin, dan `GET /auth/me` hanya memuat `school {id, name}`. Penegasan ini menutup celah itu. Disetujui Pemilik sebagai penegasan dokumentasi (A1); belum tertanda.
+
+| Hal | Penegasan |
+|---|---|
+| Keputusan | Pada `GET /auth/me` untuk **Headmaster dan Teacher**, objek `school` memuat empat kunci: `id`, `name`, `kecamatan`, `kabupaten`. |
+| Nilai | `kecamatan` dan `kabupaten` berupa string atau `null`. **Kuncinya selalu tersedia** (sekolah yang belum diisi bernilai `null`, kunci tidak hilang). Nilai dibaca dari database pada setiap permintaan (bukan dari token), sehingga setelah Super Admin mengubahnya, `GET /auth/me` berikutnya langsung memperlihatkan nilai baru. |
+| Role lain | **Respons Student dan Super Admin tidak berubah.** Student tetap `school {id, name}`; Super Admin tidak punya `school`. |
+| Hak akses | `GET /schools` dan `GET /schools/{id}` **tetap khusus Super Admin**. Hak menulis atau mengubah `kecamatan` dan `kabupaten` **tetap mengikuti keputusan sebelumnya** (bagian 7, D-09, Matrix #65 dan #71: Super Admin saja). |
+| Skema dan endpoint | **Tidak ada** endpoint, tabel, kolom, route, atau aksi audit baru. Kolom `schools.kecamatan` dan `schools.kabupaten` berasal dari FEAT-SCHOOL-001. |
+| Kontrak API | Bentuk `GET /auth/me` (F-25, final di API Contract v1.3) **tidak ditulis ulang seolah-olah keputusan ini sudah ada sejak awal**. Perubahan ini additive (dua kunci di dalam `school` untuk Headmaster dan Teacher) dan **dicatat untuk API Contract v1.4** (FEAT-DOC-002). Kontraknya ditulis di `API-Contract-v1.3-Addendum-FEAT-Auth-Me-School.md`. |
+| Alternatif yang tidak dipilih | Blok `school` pada respons regenerate (data ikut setiap panggilan dan mengubah respons endpoint yang sudah dipakai FE); endpoint baca baru (menambah permukaan API untuk dua field). |
+| Tidak berubah | DF-04, DF-06, bagian 7, Matrix #16, #65, #71, dan seluruh keputusan lain di dokumen ini. |
+| Cakupan tugas | FEAT-SCHOOL-002 (Orang 1; kode dan review selesai, merge menunggu persyaratan formal K2, termasuk tanda tangan bagian ini). Tugas FE: FE-QR-006 (kecamatan dan kabupaten kartu satuan). Matrix: baris #83. |
+
+**Persetujuan bagian 10:**
+
+| Keputusan | Disetujui oleh | Tanggal |
+|---|---|---|
+| Penegasan A1: kecamatan dan kabupaten pada `school` di `GET /auth/me` untuk Headmaster dan Teacher (bagian 10) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
