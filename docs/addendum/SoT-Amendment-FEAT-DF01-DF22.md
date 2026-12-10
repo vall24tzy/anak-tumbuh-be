@@ -1,4 +1,4 @@
-# SoT-Amendment-FEAT-DF01-DF22 (DRAF, belum tertanda)
+# SoT-Amendment-FEAT-DF01-DF22 (ditandatangani Pemilik 10 Des 2026, kecuali DF-20 dan DF-22 yang masih terbuka)
 
 **Tanggal draf:** 1 Des 2026 · **Pemilik project:** Faisal Nisrina (Pemilik = Orang 2) · **Persetujuan:** hanya Pemilik (DF-02; pemilik produk tidak diminta) · **Board:** Task Board Fitur KartuQR Premium Pembayaran v1.2 (DRAF)
 
@@ -64,10 +64,12 @@ Akun gateway terverifikasi (FEAT-LEGAL-001), pertimbangan hukum dan pajak oleh p
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| DF-01 s/d DF-19 dan DF-21 (bagian 1) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| DF-01 s/d DF-19 dan DF-21 (bagian 1) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 | DF-20 dan DF-22 (bagian 2, setelah dijawab) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
 
-## 6. Penegasan Pemilik atas butir K-1 sampai K-4 (1 Des 2026, dilaporkan; tanda tangan tertulis menyusul)
+**DF-20 dan DF-22 sengaja TIDAK ditandatangani:** keduanya belum dijawab (K7: dipicu terpenuhinya syarat, bukan tanggal kalender), sehingga baris itu tetap kosong sampai Pemilik menjawabnya.
+
+## 6. Penegasan Pemilik atas butir K-1 sampai K-4 (1 Des 2026, dilaporkan; ditandatangani Pemilik 10 Des 2026)
 
 Butir ini muncul saat FEAT-DOC-001 ditulis (lihat `FEAT-DOC-001.md` bagian 3) dan menyempurnakan keputusan di bagian 1.
 
@@ -82,9 +84,9 @@ Butir ini muncul saat FEAT-DOC-001 ditulis (lihat `FEAT-DOC-001.md` bagian 3) da
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| K-1 s/d K-4 (bagian 6; FEAT-DOC-001) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| K-1 s/d K-4 (bagian 6; FEAT-DOC-001) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 
-## 7. Penegasan Pemilik: kabupaten pada kartu QR (2 Des 2026, dilaporkan; tanda tangan tertulis menyusul)
+## 7. Penegasan Pemilik: kabupaten pada kartu QR (2 Des 2026, dilaporkan; ditandatangani Pemilik 10 Des 2026)
 
 Menyempurnakan DF-06 (bagian 1 tidak diubah). Isi kartu menjadi: judul "Kartu laporan kebiasaan anak hebat", nama siswa, kelas, nama SD, **nama kecamatan, nama kabupaten**, dan QR; tetap tanpa NISN, foto, dan logo.
 
@@ -100,9 +102,9 @@ Menyempurnakan DF-06 (bagian 1 tidak diubah). Isi kartu menjadi: judul "Kartu la
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| Penegasan kabupaten pada kartu QR (bagian 7) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| Penegasan kabupaten pada kartu QR (bagian 7) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 
-## 8. Penegasan Pemilik: penguncian baris pada kartu QR sekelas (disahkan Pemilik; tanggal dan tanda tangan tertulis menyusul)
+## 8. Penegasan Pemilik: penguncian baris pada kartu QR sekelas (disahkan Pemilik; ditandatangani Pemilik 10 Des 2026)
 
 Menyempurnakan DF-05 (satu transaksi, gagal = tidak ada token berubah) dan DF-07 (endpoint kartu QR sekelas). Bagian 1 tidak diubah. Penguncian ini semula keputusan teknis Orang 1 di luar spesifikasi (`docs/team-log/FEAT-QR-001.md`, bagian "Keputusan di luar spesifikasi"); Pemilik menerimanya dan bagian ini mencatatnya sebagai keputusan.
 
@@ -129,9 +131,9 @@ Menyempurnakan DF-05 (satu transaksi, gagal = tidak ada token berubah) dan DF-07
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| Penguncian baris kartu QR sekelas, `FOR UPDATE` (bagian 8) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| Penguncian baris kartu QR sekelas, `FOR UPDATE` (bagian 8) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 
-## 9. Keputusan pembayaran premium mandiri (FEAT-DOC-003; dijawab Pemilik 5 Des 2026, dilaporkan; tanda tangan tertulis menyusul)
+## 9. Keputusan pembayaran premium mandiri (FEAT-DOC-003; dijawab Pemilik 5 Des 2026, dilaporkan; ditandatangani Pemilik 10 Des 2026)
 
 Menyempurnakan DF-16, DF-17, DF-19, dan DF-21 dan menutup "catatan teknis" aktor audit aksi sistem pada bagian 3 (bagian 1 sampai 8 tidak diubah selain penambahan baris persetujuan pada bagian 6, 7, dan 8; bagian 5 tidak diubah). Keputusan ini muncul saat FEAT-DOC-003 ditulis; teks lengkap dan dampaknya ada di `API-Contract-v1.3-Addendum-FEAT-Payment.md` (bagian 12) dan `DB-Design-v1.5-Errata-FEAT-Payment.md`. Penamaan **KP-1 sampai KP-8** dipakai agar tidak tertukar dengan K-1 sampai K-4 pada bagian 6.
 
@@ -158,11 +160,11 @@ Menyempurnakan DF-16, DF-17, DF-19, dan DF-21 dan menutup "catatan teknis" aktor
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| KP-1 s/d KP-8 dan butir tambahan (bagian 9) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| KP-1 s/d KP-8 dan butir tambahan (bagian 9) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 
-## 10. Penegasan Pemilik: kecamatan dan kabupaten pada profil Headmaster dan Teacher, GET /auth/me (A1; dilaporkan; tanda tangan tertulis menyusul)
+## 10. Penegasan Pemilik: kecamatan dan kabupaten pada profil Headmaster dan Teacher, GET /auth/me (A1; dilaporkan; ditandatangani Pemilik 10 Des 2026)
 
-Menyempurnakan DF-06 dan DF-04 (bagian 1 dan bagian 7 tidak diubah). Kartu QR memuat nama kecamatan dan kabupaten sekolah (DF-06, bagian 7). Kartu satuan dibuat lewat `POST /qr-tokens/{student_id}/regenerate` yang hanya mengembalikan `qr_payload` (DF-04), sedangkan Teacher tidak punya jalur baca data wilayah sekolah: `GET /schools` dan `GET /schools/{id}` khusus Super Admin, dan `GET /auth/me` hanya memuat `school {id, name}`. Penegasan ini menutup celah itu. Disetujui Pemilik sebagai penegasan dokumentasi (A1); belum tertanda.
+Menyempurnakan DF-06 dan DF-04 (bagian 1 dan bagian 7 tidak diubah). Kartu QR memuat nama kecamatan dan kabupaten sekolah (DF-06, bagian 7). Kartu satuan dibuat lewat `POST /qr-tokens/{student_id}/regenerate` yang hanya mengembalikan `qr_payload` (DF-04), sedangkan Teacher tidak punya jalur baca data wilayah sekolah: `GET /schools` dan `GET /schools/{id}` khusus Super Admin, dan `GET /auth/me` hanya memuat `school {id, name}`. Penegasan ini menutup celah itu. Disetujui Pemilik sebagai penegasan dokumentasi (A1); ditandatangani Pemilik 10 Des 2026.
 
 | Hal | Penegasan |
 |---|---|
@@ -180,4 +182,6 @@ Menyempurnakan DF-06 dan DF-04 (bagian 1 dan bagian 7 tidak diubah). Kartu QR me
 
 | Keputusan | Disetujui oleh | Tanggal |
 |---|---|---|
-| Penegasan A1: kecamatan dan kabupaten pada `school` di `GET /auth/me` untuk Headmaster dan Teacher (bagian 10) | Faisal Nisrina (Pemilik = Orang 2) | ______ |
+| Penegasan A1: kecamatan dan kabupaten pada `school` di `GET /auth/me` untuk Headmaster dan Teacher (bagian 10) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
+
+**Catatan pencatatan tanda tangan:** nama dan tanggal pada baris persetujuan dokumen ini dimasukkan oleh Claude Peninjau atas instruksi tertulis eksplisit Pemilik (percakapan Peninjau, 10 Des 2026). Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi Pemilik tersebut dan riwayat commit repo.
