@@ -3,7 +3,7 @@
 namespace App\Http\Resources\Student;
 
 // INTEG-QR-001 (Matrix #69): bentuk elemen GET /students (LIST) = StudentResource
-// + qr_regenerated_at, HANYA bila pemanggil Teacher. Sengaja kelas terpisah dan
+// + qr_regenerated_at, HANYA bila pemanggil Teacher atau (FEAT-ADMIN-001, DS-07) Super Admin. Sengaja kelas terpisah dan
 // BUKAN perubahan StudentResource, karena StudentResource juga dipakai
 // GET /students/{id} dan POST /students; kedua endpoint itu tidak boleh memuat
 // field ini (keputusan: field hanya di list).
@@ -19,7 +19,8 @@ class StudentListResource extends StudentResource
     {
         $data = parent::toArray($request);
 
-        if (auth('api')->user()?->role === 'teacher') {
+        // FEAT-ADMIN-001 (DS-07, Matrix #69): Super Admin juga melihat field ini, hanya di LIST.
+        if (in_array(auth('api')->user()?->role, ['teacher', 'super_admin'], true)) {
             $data['qr_regenerated_at'] = $this->qrToken?->regenerated_at
                 ?->clone()
                 ->utc()

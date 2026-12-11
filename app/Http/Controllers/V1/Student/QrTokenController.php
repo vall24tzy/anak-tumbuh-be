@@ -6,7 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Student\QrTokenService;
 use App\Traits\ApiResponseTraits;
 
-// API Contract v1.2 §10/§17. Teacher only, own active rombel. TIDAK ADA
+// API Contract v1.2 §10/§17. Teacher own active rombel; FEAT-ADMIN-001 (DS-03): + Super Admin (global). TIDAK ADA
 // endpoint generate/revoke terpisah untuk role lain (Matrix, DB Design v1.5
 // §5.15) — regenerate adalah satu-satunya mekanisme.
 

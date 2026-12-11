@@ -68,7 +68,8 @@ class StudentService
         $user = $this->currentUser();
 
         $query = match ($user->role) {
-            'super_admin' => Student::with(['school', 'user']),
+            // FEAT-ADMIN-001 (DS-07): qrToken di-eager-load untuk qr_regenerated_at (tanpa N+1).
+            'super_admin' => Student::with(['school', 'user', 'qrToken']),
             'headmaster'  => Student::with(['school', 'user'])
                                 ->where('school_id', $this->headmasterSchoolId($user)),
             'teacher'     => $this->indexQueryForTeacher($user),

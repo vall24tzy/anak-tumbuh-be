@@ -45,8 +45,8 @@ class QrCardService
         $user   = auth('api')->user();
         $rombel = $this->resolveRombel($rombelId);
 
-        // Rombel ini adalah rombel dari assignment Teacher pada Academic Year yang is_active (TeacherScopeService),
-        // jadi assignment siswa 'active' di rombel ini otomatis berada pada Academic Year aktif sekolahnya.
+        // Untuk Teacher, rombel ini adalah rombel dari assignment pada Academic Year yang is_active (TeacherScopeService).
+        // Untuk Super Admin (FEAT-ADMIN-001) rombel bisa dari tahun ajaran lama: itu diterima (DS-03).
         [$cards, $issued, $skipped] = DB::transaction(function () use ($rombel) {
             $ids = Student::query()
                 ->where('status', 'active')
@@ -121,7 +121,20 @@ class QrCardService
      */
     protected function resolveRombel(int $rombelId): Rombel
     {
-        $user    = auth('api')->user();
+        $user = auth('api')->user();
+
+        // FEAT-ADMIN-001 (DS-03, keputusan pemilik poin 3): Super Admin global. Rombel yang ditemukan diproses,
+        // termasuk rombel tahun ajaran lama (tanpa pembatasan Academic Year aktif); tidak ada: 404.
+        if ($user->role === 'super_admin') {
+            $rombel = Rombel::find($rombelId);
+
+            if (!$rombel) {
+                throw new HttpException(404, 'Rombel tidak ditemukan');
+            }
+
+            return $rombel;
+        }
+
         $teacher = $user->teacher()->where('status', 'active')->first();
 
         if (!$teacher) {
