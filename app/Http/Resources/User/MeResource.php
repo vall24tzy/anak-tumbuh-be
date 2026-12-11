@@ -3,6 +3,7 @@
 namespace App\Http\Resources\User;
 
 use App\Models\Student;
+use App\Services\Premium\PremiumResolver;
 use App\Services\Student\StudentClassAssignmentService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -23,6 +24,8 @@ class MeResource extends JsonResource
                 // INTEG-ME-001 (Matrix #67, D-08): hanya Student; field lama di atas tidak berubah.
                 'rombel' => $this->activeRombel($this->student),
                 'photo'  => $this->photoUrl($this->student),
+                // FEAT-PREM-001 (addendum Premium bagian 2): hanya Student, di AKHIR; role lain tidak berubah.
+                ...$this->premiumFields($this->student),
             ],
             default => [ // super_admin — belum punya tabel profil & belum punya school
                 'id'   => $this->id,
@@ -74,5 +77,19 @@ class MeResource extends JsonResource
     private function photoUrl(?Student $student): ?string
     {
         return $student?->photo_path ? route('students.photo', ['id' => $student->id]) : null;
+    }
+
+    /**
+     * FEAT-PREM-001: is_premium dan premium_until (efektif, ISO 8601 UTC atau null) lewat PremiumResolver
+     * (satu-satunya aturan premium). Dibaca dari database pada setiap request, bukan dari JWT.
+     */
+    private function premiumFields(?Student $student): array
+    {
+        $status = $student ? app(PremiumResolver::class)->statusForStudent($student) : null;
+
+        return [
+            'is_premium'    => $status?->isPremium ?? false,
+            'premium_until' => PremiumResolver::iso($status?->effectiveUntil),
+        ];
     }
 }

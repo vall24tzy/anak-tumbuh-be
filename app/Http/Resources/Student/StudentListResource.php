@@ -17,7 +17,7 @@ class StudentListResource extends StudentResource
 {
     public function toArray($request): array
     {
-        $data = parent::toArray($request);
+        $data = $this->baseFields();
 
         if (auth('api')->user()?->role === 'teacher') {
             $data['qr_regenerated_at'] = $this->qrToken?->regenerated_at
@@ -26,6 +26,7 @@ class StudentListResource extends StudentResource
                 ->toIso8601ZuluString();
         }
 
-        return $data;
+        // FEAT-PREM-001: field premium paling akhir, sesudah qr_regenerated_at (addendum Premium bagian 2).
+        return [...$data, ...$this->premiumFields()];
     }
 }

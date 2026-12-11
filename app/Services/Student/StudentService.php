@@ -8,6 +8,7 @@ use App\Models\Headmaster;
 use App\Models\QrToken;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Premium\PremiumResolver;
 use App\Services\School\TeacherScopeService;
 use App\Services\Upload\UploadService;
 use App\Services\User\InitialPasswordHasher;
@@ -39,6 +40,7 @@ class StudentService
         protected TeacherScopeService $teacherScope,
         protected StudentClassAssignmentService $assignmentService,
         protected AuditLogService $auditLog,
+        protected PremiumResolver $premium,
     ) {}
 
     protected function currentUser()
@@ -77,12 +79,17 @@ class StudentService
             default       => Student::with(['school', 'user'])->whereRaw('1 = 0'),
         };
 
-        return $query->orderBy('id')->paginate(
+        $paginator = $query->orderBy('id')->paginate(
             (int) ($params['per_page'] ?? 20),
             ['*'],
             'page',
             (int) ($params['page'] ?? 1),
         );
+
+        // FEAT-PREM-001: status premium satu halaman dengan SATU query tambahan (jumlah query tetap, bukan N+1).
+        $this->premium->attach($paginator->getCollection());
+
+        return $paginator;
     }
 
     protected function indexQueryForTeacher($user): Builder
@@ -116,6 +123,20 @@ class StudentService
         if (!$this->canView($user, $student)) {
             throw new HttpException(404, 'Siswa tidak ditemukan');
         }
+
+        return $student;
+    }
+
+    /**
+     * GET /students/{id} untuk respons: show() + status premium (FEAT-PREM-001). premium_sources (nilai mentah per
+     * tingkat) hanya untuk Super Admin. Terpisah dari show() supaya jalur lain yang memakai show() (foto) tidak
+     * menjalankan query premium.
+     */
+    public function showWithPremium(int $id)
+    {
+        $student = $this->show($id);
+
+        $this->premium->attach([$student], exposeSources: $this->currentUser()->role === 'super_admin');
 
         return $student;
     }

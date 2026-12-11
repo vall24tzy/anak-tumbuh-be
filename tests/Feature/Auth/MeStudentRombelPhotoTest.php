@@ -105,7 +105,8 @@ class MeStudentRombelPhotoTest extends TestCase
 
         $me = $this->apiGet('/api/v1/auth/me', $this->fxToken($user))->assertStatus(200);
 
-        $this->assertSame(['id', 'role', 'name', 'nisn', 'school', 'rombel', 'photo'], array_keys($me->json('data')));
+        // FEAT-PREM-001 (addendum Premium bagian 2): `is_premium` dan `premium_until` ditambahkan DI AKHIR (hanya Student).
+        $this->assertSame(['id', 'role', 'name', 'nisn', 'school', 'rombel', 'photo', 'is_premium', 'premium_until'], array_keys($me->json('data')));
         $me->assertJsonPath('data.id', $user->id) // F-26: users.id, bukan students.id
             ->assertJsonPath('data.role', 'student')
             ->assertJsonPath('data.name', 'Siswa 0051110002')
@@ -124,8 +125,9 @@ class MeStudentRombelPhotoTest extends TestCase
             ->assertStatus(200)
             ->json('data');
 
+        // FEAT-PREM-001 (addendum Premium bagian 2): `is_premium` dan `premium_until` ditambahkan DI AKHIR.
         $this->assertSame(
-            ['wali_kelas', 'habit_summary_today', 'poin', 'gamification_level', 'rombel', 'photo'],
+            ['wali_kelas', 'habit_summary_today', 'poin', 'gamification_level', 'rombel', 'photo', 'is_premium', 'premium_until'],
             array_keys($data)
         );
     }
