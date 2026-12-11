@@ -25,12 +25,20 @@ use Tests\TestCase;
 //   - EXPLAIN (ANALYZE, BUFFERS) tingkat kelas sebelum (lama) dan sesudah (baru); versi PostgreSQL dicatat;
 //   - hasil kedua varian pada data yang sama harus IDENTIK (assertion), lalu verdict terhadap ambang Pemilik.
 //
+// Putaran 6 (opsi C, keputusan Pemilik): varian yang dikirim adalah predikat khusus ranking
+// (PremiumResolver::wherePremiumInRanking); EXISTS (wherePremium) dan subquery menjadi pembanding. Protokol dan ambang SAMA
+// dengan putaran 5; tiga putaran terpisah (PERF_OUT=perf-prem-002-r6a.txt, -r6b.txt, -r6c.txt), semua tingkat.
+//
+// Putaran 5 (protokol reviewer): minimal 3.000 rombel dari banyak sekolah (bawaan 100 sekolah lain x 30 rombel) dan minimal
+// 10.000 siswa (bawaan 4 siswa per rombel di sekolah lain; PERF_NOISE_PER_ROMBEL), karena tabel rombels di produksi memuat
+// seluruh rombel semua sekolah dan biaya saringan bisa bergantung pada ukuran tabel itu.
+//
 // PROBE, bukan test fungsional: DILEWATI kecuali RUN_PERF=1. Isi database uji (RefreshDatabase; JANGAN arahkan ke
 // Supabase). Hasil ditulis ke storage/perf-prem-002.txt.
 //
 //   cmd:   set RUN_PERF=1 & php artisan test --filter=RankingPerformanceProbeTest --no-ansi
 //   bash:  RUN_PERF=1 php artisan test --filter=RankingPerformanceProbeTest --no-ansi
-//   Skala (opsional): PERF_SCHOOLS (sekolah lain, bawaan 10), PERF_ROMBELS (rombel per sekolah, bawaan 30),
+//   Skala (opsional): PERF_SCHOOLS (sekolah lain, bawaan 100), PERF_ROMBELS (rombel per sekolah, bawaan 30),
 //   PERF_PER_ROMBEL (bawaan 35), PERF_RUNS (bawaan 20).
 //   Pilihan lain: PERF_SCENARIOS (daftar dipisah koma dari: siswa, kelas, sekolah; bawaan semua) dan PERF_OUT (nama
 //   berkas hasil di folder storage; bawaan perf-prem-002.txt). Putaran 4 (keputusan Pemilik: opsi 2) menjalankan probe
@@ -53,9 +61,8 @@ class RankingPerformanceProbeTest extends TestCase
     private int $next = 0;
 
     /** Sisipkan siswa aktif (users + students + assignment) untuk tiap rombel lewat insert massal. */
-    private function bulkStudents(School $school, AcademicYear $year, array $rombelIds): void
+    private function bulkStudents(School $school, AcademicYear $year, array $rombelIds, int $perRombel): void
     {
-        $perRombel = (int) (getenv('PERF_PER_ROMBEL') ?: 35);
         $users = $students = $assignments = [];
 
         foreach ($rombelIds as $rombelId) {
@@ -133,7 +140,7 @@ class RankingPerformanceProbeTest extends TestCase
         );
     }
 
-    /** Query yang sama dengan RankingService::baseQuery() untuk angkatan; $mode: none, dikirim (wherePremium), subquery (pembanding). */
+    /** Query yang sama dengan RankingService::baseQuery() untuk angkatan; $mode: none, ranking (opsi C, dikirim), exists (wherePremium; pembanding), subquery (pembanding). */
     private function angkatanQuery(int $schoolId, int $yearId, string $mode)
     {
         $query = StudentClassAssignment::query()
@@ -147,10 +154,13 @@ class RankingPerformanceProbeTest extends TestCase
             ->select('students.id as student_id', 'students.fullname as name', 'rombels.name as rombel', 'students.poin as poin')
             ->limit(100);
 
-        if ($mode === 'dikirim') {
+        if ($mode === 'exists') {
             app(PremiumResolver::class)->wherePremium($query, 'students', $this->t());
         } elseif ($mode === 'subquery') {
             $this->applySubquery($query);
+        } elseif ($mode === 'ranking') {
+            // Opsi C (varian yang dikirim): predikat khusus ranking tanpa subquery per kandidat.
+            app(PremiumResolver::class)->wherePremiumInRanking($query, $schoolId, $yearId, at: $this->t());
         }
 
         return $query;
@@ -174,8 +184,12 @@ class RankingPerformanceProbeTest extends TestCase
         $this->freezeNow();
         $this->seed(GamificationLevelSeeder::class);
 
-        $nOther = (int) (getenv('PERF_SCHOOLS') ?: 10);
+        // Protokol reviewer (putaran 5): minimal 3.000 rombel dari banyak sekolah dan minimal 10.000 siswa, karena tabel
+        // rombels di produksi memuat seluruh rombel semua sekolah. Bawaan: 100 sekolah lain x 30 rombel = 3.000 rombel
+        // (+30 rombel sasaran) dengan 4 siswa per rombel (12.000 siswa) + 1.051 kandidat sasaran.
+        $nOther = (int) (getenv('PERF_SCHOOLS') ?: 100);
         $nRombels = (int) (getenv('PERF_ROMBELS') ?: 30);
+        $noisePerRombel = (int) (getenv('PERF_NOISE_PER_ROMBEL') ?: 4);
         $runs = (int) (getenv('PERF_RUNS') ?: 20);
 
         // Sekolah sasaran (grade 7) + penonton Student dan Teacher lewat fixture (id kecil).
@@ -184,7 +198,7 @@ class RankingPerformanceProbeTest extends TestCase
         for ($r = 2; $r <= $nRombels; $r++) {
             $rombelIds[] = $this->fxRombel($w['school'], $w['year'], "VII-{$r}")->id;
         }
-        $this->bulkStudents($w['school'], $w['year'], $rombelIds);
+        $this->bulkStudents($w['school'], $w['year'], $rombelIds, (int) (getenv('PERF_PER_ROMBEL') ?: 35));
 
         // Sekolah lain: tabel assignment dan rombel lebih besar, dengan sebaran premium (sekolah ke-1 premium tingkat
         // sekolah; tiap rombel ke-5 premium tingkat kelas; tiap siswa ke-10 premium tingkat siswa).
@@ -198,7 +212,7 @@ class RankingPerformanceProbeTest extends TestCase
                     'school_id' => $school->id, 'academic_year_id' => $year->id, 'name' => "VII-{$r}", 'grade_level' => 7,
                 ])->id;
             }
-            $this->bulkStudents($school, $year, $ids);
+            $this->bulkStudents($school, $year, $ids, $noisePerRombel);
 
             DB::table('rombels')->whereIn('id', array_filter($ids, fn ($id, $i) => $i % 5 === 0, ARRAY_FILTER_USE_BOTH))
                 ->update(['premium_until' => self::FAR]);
@@ -218,9 +232,12 @@ class RankingPerformanceProbeTest extends TestCase
             ->whereIn('rombel_id', $rombelIds)->count();
         $version = (string) (DB::selectOne('SELECT version() AS v')->v ?? '?');
 
+        $protocolOk = $totalRombels >= 3000 && $total >= 10000;
+
         $out = [
-            'Probe FEAT-PREM-002, putaran 3 (varian yang dikirim = EXISTS berkorelasi; subquery tak-berkorelasi sebagai pembanding).',
+            'Probe FEAT-PREM-002, putaran 6 (opsi C: varian yang dikirim = predikat ranking; EXISTS dan subquery sebagai pembanding).',
             "PostgreSQL: {$version}",
+            'Protokol reviewer (minimal 3.000 rombel dan 10.000 siswa): ' . ($protocolOk ? 'TERPENUHI' : 'TIDAK TERPENUHI (skala diubah lewat env)') . '.',
             "Data: {$total} siswa, {$totalRombels} rombel, " . (count($otherSchoolIds) + 1) . " sekolah; angkatan sasaran: {$inTarget} kandidat ({$nRombels} rombel grade 7); {$runs} pengulangan; median / p95 dalam ms.",
         ];
 
@@ -271,35 +288,42 @@ class RankingPerformanceProbeTest extends TestCase
 
             // Kesetaraan hasil pada data berskala besar (bukan hanya statistik waktu).
             $plain = $this->angkatanQuery($sId, $yId, 'none')->get()->count();
+            $existsRows = $this->angkatanQuery($sId, $yId, 'exists')->get()->pluck('student_id')->all();
             $subqRows = $this->angkatanQuery($sId, $yId, 'subquery')->get()->pluck('student_id')->all();
-            $shipRows = $this->angkatanQuery($sId, $yId, 'dikirim')->get()->pluck('student_id')->all();
-            $this->assertSame($subqRows, $shipRows, "{$label}: hasil saringan yang dikirim dan varian subquery harus identik");
+            $shipRows = $this->angkatanQuery($sId, $yId, 'ranking')->get()->pluck('student_id')->all();
+            $this->assertSame($existsRows, $shipRows, "{$label}: hasil predikat ranking (C) dan EXISTS harus identik");
+            $this->assertSame($subqRows, $shipRows, "{$label}: hasil predikat ranking (C) dan subquery harus identik");
 
             [$httpTeacher, $httpTeacherP95] = $this->stats(fn () => $this->api('GET', '/api/v1/rankings/angkatan?per_page=100', $w['teacher'])->assertStatus(200), $runs);
             [$httpStudent, $httpStudentP95] = $this->stats(fn () => $this->api('GET', '/api/v1/rankings/angkatan?per_page=100', $w['studentUser'])->assertStatus(200), $runs);
 
             [$sqlNone, $sqlNoneP95] = $this->stats(fn () => $this->angkatanQuery($sId, $yId, 'none')->get(), $runs);
+            [$sqlExists, $sqlExistsP95] = $this->stats(fn () => $this->angkatanQuery($sId, $yId, 'exists')->get(), $runs);
             [$sqlSubq, $sqlSubqP95] = $this->stats(fn () => $this->angkatanQuery($sId, $yId, 'subquery')->get(), $runs);
-            [$sqlShip, $sqlShipP95] = $this->stats(fn () => $this->angkatanQuery($sId, $yId, 'dikirim')->get(), $runs);
+            [$sqlShip, $sqlShipP95] = $this->stats(fn () => $this->angkatanQuery($sId, $yId, 'ranking')->get(), $runs);
 
             $sqlAdded = round($sqlShip - $sqlNone, 2);
             $httpAdded = round($httpStudent - $httpTeacher, 2);
             $sqlOk = $sqlAdded <= 10 || $sqlShip <= 2 * $sqlNone;
             $httpOk = $httpAdded <= 20;
+            // Kegagalan KECIL (batas ditetapkan sebelum mengukur): SQL tambahan <= +15 ms atau <= 3 kali dasar,
+            // tambahan HTTP <= +30 ms, HTTP Student < 60 ms. Di luar itu: signifikan.
+            $small = ($sqlAdded <= 15 || $sqlShip <= 3 * $sqlNone) && $httpAdded <= 30 && $httpStudent < 60;
 
-            $verdicts[$label] = ['sql_ok' => $sqlOk, 'http_ok' => $httpOk, 'http_student' => $httpStudent];
+            $verdicts[$label] = ['sql_ok' => $sqlOk, 'http_ok' => $httpOk, 'http_student' => $httpStudent, 'small' => $small];
 
             $out[] = '';
             $out[] = "== {$label} (baris angkatan tanpa saringan: {$plain}; lolos saringan, maks 100: " . count($shipRows) . ')';
-            $out[] = "SQL   tanpa saringan: {$sqlNone} / {$sqlNoneP95} | DIKIRIM (EXISTS berkorelasi): {$sqlShip} / {$sqlShipP95} | SUBQUERY tak-berkorelasi (pembanding): {$sqlSubq} / {$sqlSubqP95} | tambahan DIKIRIM: {$sqlAdded} ms (" . ($sqlNone > 0 ? round($sqlShip / $sqlNone, 2) : '-') . ' kali)';
-            $out[] = "HTTP  Teacher (tanpa saringan): {$httpTeacher} / {$httpTeacherP95} | Student premium (saringan DIKIRIM): {$httpStudent} / {$httpStudentP95} | tambahan: {$httpAdded} ms";
-            $out[] = "RINGKAS|{$label}|sql_none={$sqlNone}|sql_dikirim={$sqlShip}|sql_tambahan={$sqlAdded}|http_teacher={$httpTeacher}|http_student={$httpStudent}|http_tambahan={$httpAdded}|http_student_p95={$httpStudentP95}";
-            $out[] = 'Ambang: SQL ' . ($sqlOk ? 'TERPENUHI' : 'TIDAK terpenuhi') . ' (maks +10 ms atau 2 kali dasar); HTTP ' . ($httpOk ? 'TERPENUHI' : 'TIDAK terpenuhi') . ' (maks +20 ms)';
+            $out[] = "SQL   tanpa saringan: {$sqlNone} / {$sqlNoneP95} | C DIKIRIM (predikat ranking): {$sqlShip} / {$sqlShipP95} | EXISTS (pembanding): {$sqlExists} / {$sqlExistsP95} | SUBQUERY (pembanding): {$sqlSubq} / {$sqlSubqP95} | tambahan C: {$sqlAdded} ms (" . ($sqlNone > 0 ? round($sqlShip / $sqlNone, 2) : '-') . ' kali)';
+            $out[] = "HTTP  Teacher (tanpa saringan): {$httpTeacher} / {$httpTeacherP95} | Student premium (saringan C): {$httpStudent} / {$httpStudentP95} | tambahan: {$httpAdded} ms";
+            $out[] = "RINGKAS|{$label}|sql_none={$sqlNone}|sql_c={$sqlShip}|sql_exists={$sqlExists}|sql_subquery={$sqlSubq}|sql_tambahan_c={$sqlAdded}|http_teacher={$httpTeacher}|http_student={$httpStudent}|http_tambahan={$httpAdded}|http_student_p95={$httpStudentP95}";
+            $out[] = 'Ambang: SQL ' . ($sqlOk ? 'TERPENUHI' : 'TIDAK terpenuhi') . ' (maks +10 ms atau 2 kali dasar); HTTP ' . ($httpOk ? 'TERPENUHI' : 'TIDAK terpenuhi') . ' (maks +20 ms); kegagalan ' . (($sqlOk && $httpOk && $httpStudent < 50) ? 'tidak ada' : ($small ? 'KECIL' : 'SIGNIFIKAN'));
 
             if (str_starts_with($label, 'Tingkat kelas')) {
                 $lastClassPlans = [
                     $this->explain($this->angkatanQuery($sId, $yId, 'none')),
-                    $this->explain($this->angkatanQuery($sId, $yId, 'dikirim')),
+                    $this->explain($this->angkatanQuery($sId, $yId, 'ranking')),
+                    $this->explain($this->angkatanQuery($sId, $yId, 'exists')),
                     $this->explain($this->angkatanQuery($sId, $yId, 'subquery')),
                 ];
             }
@@ -316,7 +340,7 @@ class RankingPerformanceProbeTest extends TestCase
                 : 'DI ATAS ambang dan HTTP Student >= 50 ms pada sedikitnya satu tingkat: laporkan ke Pemilik.'));
 
         if ($lastClassPlans) {
-            foreach (['TANPA saringan', 'DIKIRIM (EXISTS berkorelasi)', 'SUBQUERY tak-berkorelasi (pembanding)'] as $i => $title) {
+            foreach (['TANPA saringan', 'C DIKIRIM (predikat ranking)', 'EXISTS berkorelasi (pembanding)', 'SUBQUERY tak-berkorelasi (pembanding)'] as $i => $title) {
                 $out[] = '';
                 $out[] = "== EXPLAIN (ANALYZE, BUFFERS) tingkat kelas: {$title}";
                 array_push($out, ...$lastClassPlans[$i]);

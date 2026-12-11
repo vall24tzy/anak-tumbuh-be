@@ -200,6 +200,59 @@ class PremiumResolver
         );
     }
 
+    /**
+     * FEAT-PREM-002 opsi C (keputusan Pemilik, 5 Des 2026): padanan SQL KHUSUS RANKING dari aturan premium, tanpa subquery
+     * per kandidat. evaluate() dan wherePremium() TIDAK diubah; method ini menambah satu bentuk lagi dari aturan yang
+     * SAMA dan dikunci test kesetaraan terhadap statusForStudents() (PremiumRankingPredicateTest).
+     *
+     * Premium bila: students.premium_until aktif, ATAU schools.premium_until sekolah siswa aktif (subquery tak-berkorelasi,
+     * dijalankan sekali), ATAU baris INI adalah assignment `active` siswa itu pada Academic Year aktif SEKOLAH SISWA dan
+     * rombels.premium_until baris ini aktif ("aktif" = `> T` strict, T detik penuh, sama dengan wherePremium()).
+     *
+     * Syarat pemakaian (dijamin oleh pemanggil): $query sudah memuat tabel siswa, assignment, dan rombel yang digabung
+     * ({$rombel}.id = {$assignment}.rombel_id; {$assignment}.student_id = {$student}.id); $schoolId = sekolah pemanggil dan
+     * $academicYearId = Academic Year AKTIF sekolah itu (RankingService mengambil keduanya dari resolver yang sama dengan
+     * resolveOwnRombel). Klausa kelas memakai kolom rombel dari baris yang sudah di-join, jadi biayanya tidak bergantung
+     * pada jumlah rombel atau siswa di seluruh tabel. Karena `{$assignment}.status = 'active'` dan
+     * `{$assignment}.academic_year_id = $academicYearId` dicek eksplisit, baris itu adalah satu-satunya assignment aktif siswa
+     * pada tahun ajaran aktif (indeks unik parsial), yaitu persis assignment yang dipakai aturan.
+     */
+    public function wherePremiumInRanking(
+        EloquentBuilder|QueryBuilder $query,
+        int $schoolId,
+        int $academicYearId,
+        string $studentTable = 'students',
+        string $rombelTable = 'rombels',
+        string $assignmentTable = 'student_class_assignments',
+        ?CarbonInterface $at = null,
+    ): void {
+        foreach ([$studentTable, $rombelTable, $assignmentTable] as $name) {
+            if (!preg_match('/^[a-z_]+$/', $name)) {
+                throw new \InvalidArgumentException('Nama tabel tidak valid');
+            }
+        }
+
+        $t = self::toDb($this->moment($at));
+        [$s, $r, $a] = [$studentTable, $rombelTable, $assignmentTable];
+
+        $query->whereRaw(
+            "(
+                {$s}.premium_until > CAST(? AS timestamp)
+                OR {$s}.school_id IN (
+                    SELECT sc_prem.id FROM schools sc_prem
+                    WHERE sc_prem.premium_until > CAST(? AS timestamp)
+                )
+                OR (
+                    {$s}.school_id = ?
+                    AND {$a}.status = 'active'
+                    AND {$a}.academic_year_id = ?
+                    AND {$r}.premium_until > CAST(? AS timestamp)
+                )
+            )",
+            [$t, $t, $schoolId, $academicYearId, $t]
+        );
+    }
+
     // --- konversi waktu (satu tempat) -----------------------------------------------------------------------
 
     /** Nilai kolom database (UTC, mis. "2027-01-31 16:59:59" atau dengan pecahan) -> CarbonImmutable UTC. */

@@ -1,6 +1,6 @@
 # FEAT-PREM-002 — Log
 
-**Status:** kode dan test sudah **dijalankan**: suite penuh **774 test, 0 gagal** (varian EXISTS berkorelasi; keputusan Pemilik B). **AC (7): DISAHKAN Pemilik (5 Des 2026)** sebagai pengecualian tercatat setelah putaran 4 (opsi 2): S\* = 48,38 ms (< 50 ms); tingkat kelas SQL +12,09 ms (3,7 kali) dan tambahan HTTP +29,87 ms di atas ambang tetapi dengan HTTP Student di bawah 50 ms pada semua tingkat. Tidak ada optimasi lanjutan. **Menunggu:** review silang Orang 1. **Jangan di-merge**: urutan merge yang disepakati FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, baru FEAT-PREM-002; merge juga menunggu tanda tangan SoT-Amendment-FEAT bagian 5 sampai 7.
+**Status:** **putaran 6 selesai diukur dan dijalankan di lokal Pemilik (PostgreSQL 17.12): opsi C memenuhi aturan penentu pada ketiga tingkat** (lihat bagian "Putaran 6, hasil"). Test: filter `Premium` 76 passed + 1 dilewati (probe), 0 gagal; suite penuh 779 passed + 1 dilewati, 0 gagal. **Keputusan Pemilik (11 Des 2026): opsi C dipertahankan.** PREM-002 **belum dinyatakan selesai**: masih ada review dan pengujian lanjutan (FEAT-REVIEW-001; FEAT-TEST-001 di Preview). Review silang Orang 1 atas kode: OK untuk varian EXISTS (riwayat); untuk opsi C lihat tabel review di bagian "Putaran 6, hasil". **Jangan di-merge**: urutan merge yang disepakati FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, baru FEAT-PREM-002; merge juga menunggu tanda tangan SoT-Amendment-FEAT bagian 5 sampai 9.
 **PIC:** Orang 2 · **Reviewer:** Orang 1 · **Cabang:** `feat/prem-002` (dari `feat/prem-001`; PREM-001 belum di-merge, jadi rebase mengikuti urutan merge) · **Dasar:** `SoT-Amendment-FEAT-DF01-DF22.md` (DF-10 s/d DF-15), `API-Contract-v1.3-Addendum-FEAT-Premium.md` bagian 4 dan 6, Matrix v5.4 #75, #76, #77
 
 ## Ringkasan
@@ -34,7 +34,7 @@ Baru: `app/Http/Middleware/EnsurePremium.php`, `tests/Feature/Premium/{PremiumGa
 Diubah: `bootstrap/app.php` (alias), `routes/v1/gamification.php`, `app/Services/Gamification/RankingService.php`, `app/Services/Dashboard/DashboardService.php`, `app/Http/Resources/Student/StudentResource.php`, `app/Services/Premium/PremiumResolver.php`.
 Diubah (test lama): `tests/Concerns/CreatesGamificationFixtures.php` (`makeSchool()` kini membuat sekolah premium tingkat sekolah sampai 2099-12-31, supaya semua siswa fixture premium dan ekspektasi `GamificationLevelTest`, `RankingTest`, `DashboardStudentTest` tidak berubah), `tests/Feature/Premium/PremiumFieldsTest.php` (hanya komentar), `tests/Concerns/PremiumTestHelpers.php` (helper `api()` memuat ulang user dari database pada tiap panggilan; lihat Hasil uji putaran 1).
 
-## Test baru (19 pada putaran 1; **20** setelah putaran 2, karena `PremiumResolverSqlTest` +1; 19 berjalan, 1 probe dilewati kecuali `RUN_PERF=1`)
+## Test baru (19 pada putaran 1; **20** setelah putaran 2; **26** dengan opsi C (+6 `PremiumRankingPredicateTest`); karena `PremiumResolverSqlTest` +1; 19 berjalan, 1 probe dilewati kecuali `RUN_PERF=1`)
 
 - `PremiumGatingTest` (16): `gamification/me` (premium tiap tingkat, 403 `premium_required` dan bentuk baku, role lain `forbidden`, perubahan berlaku pada token yang sama termasuk kedaluwarsa); ranking (urutan pemeriksaan `premium_required` sebelum validasi, rombel dan angkatan hanya premium, Teacher melihat semua, `meta.total` berbeda, HM/SA 403, premium sendirian satu baris, premium tingkat kelas dan sekolah, paginasi); dashboard `null`; `GET /students` list dan detail (null untuk Student non-premium, tampil untuk SA/HM/Teacher dan Student premium); POST/PATCH siswa tidak disamarkan; `students/{id}/gamification` tidak berubah; alur isi kebiasaan penuh untuk non-premium (`poin_awarded` tampil, `students.poin` naik 70, riwayat, `GET /habits`, panduan 200).
 - `PremiumResolverSqlTest` (3): kesetaraan `wherePremium` dan varian PHP (8 kombinasi, tepat T, T+1 detik, kedaluwarsa, tanpa assignment, assignment `ended`, rombel tahun tidak aktif, sekolah lain; **putaran 2:** siswa pindah rombel, assignment aktif di dua tahun ajaran, semua-NULL dengan assignment aktif); nama tabel tidak valid ditolak.
@@ -159,6 +159,158 @@ Tiga putaran terpisah (proses dan data baru tiap putaran), hanya tingkat kelas, 
 
 **Pengesahan Pemilik atas pengecualian tercatat (tingkat kelas; SQL +12,09 ms dan tambahan HTTP +29,87 ms di atas ambang; HTTP Student 48,38 ms): DISAHKAN, 5 Des 2026.** Pengukuran di Preview (latensi Supabase nyata) dikerjakan terpisah di FEAT-TEST-001 dan bukan syarat merge. Opsi 3 (predikat khusus ranking memakai `rombels.premium_until` yang sudah di-join; juga menghapus pembayaran ganda pada query hitung) **tidak dikerjakan** (Pemilik mengesahkan tanpa optimasi lanjutan); dapat dibuka kembali bila angka Preview di FEAT-TEST-001 buruk.
 
+### Putaran 5 (protokol reviewer), aturan penentu ditetapkan SEBELUM mengukur
+
+**Alasan:** Orang 1 menunjukkan bahwa 330 rombel tidak mewakili produksi, karena tabel `rombels` produksi berisi seluruh rombel semua sekolah dan biaya saringan bisa bergantung pada ukuran tabel itu.
+
+**Data:** minimal **3.000 rombel dari banyak sekolah** dan minimal **10.000 siswa**; bawaan probe: 100 sekolah lain x 30 rombel x 4 siswa (3.000 rombel, 12.000 siswa) ditambah sekolah sasaran (30 rombel grade 7; **satu angkatan 1.051 kandidat**) dengan sebaran premium di sekolah lain (sekolah ke-1 premium tingkat sekolah; tiap rombel ke-5 premium tingkat kelas; tiap siswa ke-10 premium tingkat siswa). Probe mencetak apakah protokol terpenuhi.
+
+**Prosedur:** `ANALYZE` lebih dulu; 20 pengulangan per varian dengan **median dan p95**; varian: tanpa saringan, **EXISTS berkorelasi (sebelum; varian yang dikirim)** dan **subquery tak-berkorelasi (sesudah)**, pada ketiga tingkat; SQL dan HTTP end-to-end; `EXPLAIN (ANALYZE, BUFFERS)` tingkat kelas untuk ketiganya; versi PostgreSQL dicatat. Probe dijalankan **tiga kali terpisah** (proses dan data baru), hasil ke `storage/perf-prem-002-r5a.txt`, `-r5b.txt`, `-r5c.txt`, mesin dalam keadaan sama; tidak ada putaran yang dibuang dan tidak ada putaran keempat. `PremiumResolverSqlTest` tetap hijau atas kedua varian (varian SQL yang dikirim diuji langsung; varian subquery diuji hasilnya identik oleh assertion probe pada data berskala).
+
+**Statistik penentu** (per tingkat L: siswa, kelas, sekolah; median dari tiga putaran): **E\*** = SQL EXISTS dikurangi SQL tanpa saringan; **Q\*** = SQL subquery dikurangi SQL tanpa saringan; **S\*** = HTTP Student; **H\*** = HTTP Student dikurangi HTTP Teacher.
+
+**Aturan keputusan:**
+1. **Varian mana yang dikirim:** EXISTS (keputusan B) tetap dikirim bila pada tingkat kelas Q\* > 0,8 x E\* (subquery tidak lebih murah dengan selisih minimal 20%). Bila Q\* <= 0,8 x E\* pada tingkat kelas, kekhawatiran reviewer terbukti dan hasilnya **dilaporkan ke Pemilik untuk memutuskan peralihan ke subquery** (perubahan kode kecil yang dijaga `PremiumResolverSqlTest`; saya tidak beralih sendiri).
+2. **Ambang AC (7) untuk varian yang dikirim, per tingkat:** SQL (E\* paling banyak +10 ms atau 2 kali angka dasar), HTTP (H\* paling banyak +20 ms), dan syarat berhenti (S\* < 50 ms di semua tingkat). Dilaporkan apa adanya.
+3. **Pengesahan pengecualian tercatat (putaran 4)** tetap berlaku bila S\* < 50 ms pada ketiga tingkat; bila S\* >= 50 ms pada sedikitnya satu tingkat, dilaporkan ke Pemilik (opsi 1 atau opsi 3 seperti sebelumnya).
+
+### Putaran 5, hasil
+
+Tiga putaran terpisah (proses dan data baru tiap putaran), PostgreSQL 17.11, protokol reviewer **terpenuhi** (13.051 siswa, 3.030 rombel, 101 sekolah; angkatan sasaran 1.051 kandidat; 20 pengulangan; `ANALYZE` lebih dulu). Median / p95 dalam ms; semua tiga hasil dilaporkan, hasil varian EXISTS dan subquery identik pada data berskala (assertion probe lulus).
+
+**Tingkat siswa** (separuh siswa sasaran premium)
+
+| Putaran | SQL tanpa saringan | SQL EXISTS (dikirim) | SQL subquery | HTTP Teacher | HTTP Student |
+|---|---|---|---|---|---|
+| 5a | 8,46 / 9,24 | 28,40 / 29,51 | 25,98 / 27,37 | 19,91 / 24,20 | 79,70 / 88,51 |
+| 5b | 4,83 / 6,10 | 23,98 / 26,60 | 22,40 / 25,26 | 19,64 / 21,07 | 54,01 / 68,88 |
+| 5c | 4,78 / 6,07 | 23,50 / 25,52 | 21,62 / 23,01 | 18,80 / 21,13 | 52,14 / 55,53 |
+| **Penentu** | | **E\* = +19,15 (4,96 kali)** | **Q\* = +17,52** | | **S\* = 54,01; H\* = +34,37** |
+
+**Tingkat kelas** (separuh rombel sasaran premium)
+
+| Putaran | SQL tanpa saringan | SQL EXISTS (dikirim) | SQL subquery | HTTP Teacher | HTTP Student |
+|---|---|---|---|---|---|
+| 5a | 5,36 / 7,18 | 30,77 / 32,99 | 20,20 / 25,09 | 19,75 / 40,81 | 62,71 / 69,78 |
+| 5b | 4,91 / 5,84 | 30,93 / 34,66 | 22,32 / 23,50 | 19,94 / 21,34 | 66,91 / 70,87 |
+| 5c | 7,11 / 7,49 | 30,52 / 32,50 | 23,50 / 25,32 | 20,35 / 22,22 | 69,86 / 88,75 |
+| **Penentu** | | **E\* = +25,41 (5,74 kali)** | **Q\* = +16,39** | | **S\* = 66,91; H\* = +46,97** |
+
+**Tingkat sekolah** (sekolah sasaran premium)
+
+| Putaran | SQL tanpa saringan | SQL EXISTS (dikirim) | SQL subquery | HTTP Teacher | HTTP Student |
+|---|---|---|---|---|---|
+| 5a | 6,13 / 7,22 | 8,18 / 9,63 | 21,90 / 23,90 | 20,36 / 22,16 | 24,00 / 26,18 |
+| 5b | 8,52 / 14,35 | 8,90 / 10,00 | 24,85 / 26,30 | 20,94 / 22,71 | 23,70 / 28,98 |
+| 5c | 5,67 / 7,12 | 8,56 / 10,23 | 23,43 / 32,12 | 29,19 / 39,43 | 23,68 / 25,62 |
+| **Penentu** | | **E\* = +2,05 (1,40 kali)** | **Q\* = +16,33** | | **S\* = 23,70; H\* = +2,76** |
+
+**Penerapan aturan yang ditetapkan sebelum mengukur:**
+
+1. **Varian mana yang dikirim:** tingkat kelas Q\* = 16,39 dan E\* = 25,41, sehingga **Q\* = 0,65 x E\* (<= 0,8 x E\*)**: subquery lebih murah di atas 20% di tingkat kelas, **kekhawatiran reviewer terbukti** dan dilaporkan ke Pemilik untuk memutuskan peralihan. Saya tidak beralih sendiri.
+2. **Ambang AC (7) untuk varian yang dikirim (EXISTS):** tingkat sekolah **terpenuhi** (SQL +2,05 ms; HTTP +2,76 ms; S\* 23,70 ms). Tingkat siswa **gagal** (SQL +19,15 ms; HTTP +34,37 ms; S\* 54,01 ms >= 50). Tingkat kelas **gagal** (SQL +25,41 ms; HTTP +46,97 ms; S\* 66,91 ms >= 50).
+3. **Pengesahan pengecualian tercatat (putaran 4): tidak berlaku lagi**, karena syaratnya (S\* < 50 ms pada ketiga tingkat) tidak terpenuhi pada dua tingkat. Dilaporkan ke Pemilik.
+
+**Temuan:**
+
+- **Reviewer benar bahwa biaya EXISTS ikut ukuran tabel.** Pada 3.030 rombel tambahan SQL tingkat kelas +25,41 ms (330 rombel: +12,09 sampai +15,95 ms); `shared hit` 15.334 (sebelumnya 11.660). Pada rencana eksekusi subplan kelas memindai tabel `academic_years` secara berurutan (`Seq Scan`, 50 baris tersaring) sekali per kandidat (1.050 kali; 2.100 `shared hit` hanya untuk itu); biayanya naik dengan jumlah baris `academic_years` (jumlah sekolah). Planner mungkin memilih indeks pada tabel yang jauh lebih besar; itu tidak diukur.
+- **Subquery tidak menyelesaikannya:** biayanya hampir datar sekitar +16 sampai +18 ms di ketiga tingkat (memindai seluruh `students`, 13.051 baris, dan membangun himpunan premium dari seluruh assignment aktif; tumbuh dengan ukuran tabel, bukan dengan kandidat). Lebih murah daripada EXISTS di tingkat kelas (-35%) dan tipis di tingkat siswa (-9%), tetapi **8 kali lebih mahal di tingkat sekolah** (+16,33 vs +2,05 ms), tempat EXISTS hampir gratis. Dengan HTTP sekitar dua kali SQL (lihat di bawah), perkiraan S di tingkat kelas dengan subquery sekitar 20 + 2 x 16 = 52 ms (inferensi): masih tidak di bawah 50 ms secara meyakinkan.
+- **HTTP kira-kira dua kali tambahan SQL**, konsisten di tiga tingkat dan tiga putaran (H\*/E\*: 1,79 siswa; 1,85 kelas; 1,35 sekolah), sesuai dugaan putaran 4 bahwa `paginate()` menjalankan saringan dua kali (query halaman dan query hitung total). Masih inferensi (query hitung belum diukur terpisah), tetapi kini didukung enam pasangan data.
+- Sebaran: putaran 5a tingkat siswa HTTP Student 79,70 ms jauh di atas dua putaran lain (54,01; 52,14); median penentu tetap 54,01 ms.
+
+**Keputusan yang diminta dari Pemilik:**
+
+- **A. Sahkan varian EXISTS apa adanya sebagai pengecualian** pada tingkat siswa dan kelas (S\* 54,01 dan 66,91 ms). Tidak ada perubahan kode. Ini mengubah pengesahan putaran 4 (yang bersyarat S\* < 50 ms) dan melanggar aturan 50 ms; hanya dapat dilakukan dengan keputusan eksplisit Pemilik.
+- **B. Beralih ke subquery** (hasil aturan 1). Perubahan kecil dan dijaga `PremiumResolverSqlTest`. Memperbaiki tingkat kelas sebesar 35%, tidak menyelesaikan ambang (perkiraan S sekitar 52 ms), dan memperburuk tingkat sekolah 8 kali; biaya naik dengan ukuran tabel `students`.
+- **C. Predikat khusus ranking tanpa subquery per kandidat (opsi 3 lama).** Untuk baris ranking Student, baris yang sudah di-join adalah assignment aktif pada rombel tahun ajaran aktif sekolah siswa (invarian query ranking), jadi tingkat kelas cukup `rombels.premium_until > T` pada kolom yang sudah ada, tingkat siswa `students.premium_until > T`, dan tingkat sekolah `students.school_id IN (subquery sekolah premium; ter-hash, dijalankan sekali)`. Perkiraan (belum diukur): biaya turun mendekati angka dasar di ketiga tingkat, juga untuk query hitung total, sehingga ambang dapat terpenuhi. Harganya: **bentuk ketiga** aturan premium (di samping `evaluate()` dan `wherePremium()`) yang bergantung pada invarian query ranking, dijaga test kesetaraan dalam konteks ranking (ranking Student dibandingkan dengan `PremiumResolver::statusForStudents` pada kombinasi tiga tingkat, tepat T, rombel tahun nonaktif, pindah rombel); perlu persetujuan eksplisit (melampaui aturan satu putaran) dan satu putaran pengukuran baru dengan aturan penentu yang ditetapkan sebelumnya. **Rekomendasi saya: C**, karena hanya C yang secara masuk akal memenuhi ambang pada protokol reviewer, dan karena tabel produksi akan lebih besar daripada data uji.
+
+### Opsi C (keputusan Pemilik, 5 Des 2026): rencana, implementasi, dan aturan penentu putaran 6
+
+**Keputusan Pemilik:** mencoba opsi C dahulu, dengan batasan: tidak mengubah `evaluate()` dan `wherePremium()` di luar kebutuhan; tidak mengubah aturan bisnis premium; tidak mengubah protokol atau ambang pengukuran; tidak menganggap C berhasil sebelum hasil membuktikannya; tidak langsung beralih ke opsi A tanpa melapor dan meminta konfirmasi; tidak merge, deploy, menandatangani, atau menyatakan PREM-002 selesai. Keputusan final antara C dan A tetap pada Pemilik.
+
+**Bagian kode yang diubah:**
+
+1. `app/Services/Premium/PremiumResolver.php`: **method baru** `wherePremiumInRanking($query, $schoolId, $academicYearId, ...)`. `evaluate()` dan `wherePremium()` **tidak diubah**.
+2. `app/Services/Gamification/RankingService.php`: `resolveOwnRombel()` kini juga mengisi parameter keluaran opsional `$scope` (sekolah Student dan Academic Year aktif sekolah itu; tanpa query tambahan); `rombel()` dan `angkatan()` meneruskannya ke `baseQuery($scope)`; untuk pemanggil Student `baseQuery` memakai `wherePremiumInRanking` menggantikan `wherePremium`; tanpa scope, Student tidak melihat baris apa pun (fail-closed). Teacher tidak berubah (tanpa saringan).
+3. `tests/Feature/Premium/PremiumRankingPredicateTest.php` (baru, 6 test) dan `tests/Feature/Premium/RankingPerformanceProbeTest.php` (mengukur C terhadap EXISTS dan subquery).
+
+**Isi predikat C** (aturan premium yang sama, bentuk khusus ranking):
+
+```
+students.premium_until > T
+OR students.school_id IN (SELECT id FROM schools WHERE premium_until > T)          -- dijalankan sekali
+OR ( students.school_id = :sekolah AND student_class_assignments.status = 'active'
+     AND student_class_assignments.academic_year_id = :tahun_aktif AND rombels.premium_until > T )
+```
+
+Klausa kelas memakai kolom `rombels` dari baris yang **sudah di-join** pada query ranking, sehingga tidak ada subquery per kandidat (baik pada query halaman maupun query hitung total dari `paginate()`). **Mengapa setara dengan aturan:** baris ranking adalah satu assignment; bila `status = active` dan `academic_year_id` = Academic Year aktif sekolah siswa (parameter dari resolver yang sama dengan `resolveOwnRombel`), baris itu adalah satu-satunya assignment aktif siswa pada tahun ajaran aktif (indeks unik parsial), yaitu persis assignment yang dipakai aturan; rombelnya adalah rombel baris itu. Tidak ada asumsi lain tentang data. T dibulatkan ke detik penuh dan perbandingan `>` strict, sama dengan `wherePremium()`.
+
+**Test kesetaraan (`PremiumRankingPredicateTest`):** (1) 8 kombinasi siswa x rombel x sekolah; (2) batas tepat T (tidak aktif) dan T + 1 detik (aktif) pada tingkat siswa, kelas, dan sekolah; (3) rombel dari tahun ajaran tidak aktif (siswa dengan assignment aktif di dua tahun ajaran); (4) siswa pindah rombel (assignment `ended` di rombel premium, aktif di non-premium, dan sebaliknya); pada keempatnya hasil **predikat C = `wherePremium()` (EXISTS) = aturan PHP `statusForStudents`** pada himpunan kandidat yang sama; (5) endpoint ranking sungguhan: ranking Student sama dengan ranking Teacher yang disaring `statusForStudents`, pada endpoint rombel dan angkatan, termasuk `meta.total` dan kasus batas T, pindah rombel, dan tahun lama; (6) tingkat kelas dan sekolah membuka baris yang sesuai. `PremiumGatingTest` (ranking Student hanya premium) tetap berlaku atas predikat C. **Belum dijalankan.**
+
+**Aturan penentu putaran 6 (ditetapkan SEBELUM mengukur; protokol dan ambang TIDAK diubah):**
+
+- **Protokol:** sama dengan putaran 5: tiga putaran terpisah (`PERF_OUT=perf-prem-002-r6a.txt`, `-r6b.txt`, `-r6c.txt`), semua tingkat, 3.030 rombel, 13.051 siswa, angkatan 1.051 kandidat, `ANALYZE`, 20 pengulangan, median dan p95, SQL dan HTTP, `EXPLAIN` tingkat kelas untuk C, EXISTS, dan subquery.
+- **Statistik penentu** (median dari tiga putaran, per tingkat): **C\*** = SQL C dikurangi SQL tanpa saringan; **E\*** (EXISTS) dan **Q\*** (subquery) sebagai pembanding; **S\*** = HTTP Student; **H\*** = HTTP Student dikurangi HTTP Teacher.
+- **C berhasil** bila pada ketiga tingkat: C\* paling banyak +10 ms atau 2 kali angka dasar, H\* paling banyak +20 ms, dan S\* < 50 ms. Hasilnya dilaporkan; keputusan final tetap Pemilik.
+- **Kegagalan kecil** (definisi ditetapkan sebelum mengukur): ada ambang yang gagal tetapi pada semua tingkat C\* <= +15 ms atau <= 3 kali dasar, H\* <= +30 ms, S\* < 60 ms, **dan** penyebabnya jelas dari `EXPLAIN`. Maka boleh **satu perbaikan terbatas pada implementasi C**, dengan alasan teknis tertulis, tanpa optimasi atau perubahan arsitektur lain; lalu uji ulang yang relevan (test dan satu pengukuran tiga putaran) dan laporan hasil sebenarnya.
+- **Kegagalan signifikan** (di luar batas kecil, penyebab tidak jelas, atau butuh perubahan yang kompleks): **hentikan eksperimen C** dan kembalikan rekomendasi kepada Pemilik untuk beralih ke opsi A (EXISTS); **tidak beralih sendiri** dan tidak mencoba optimasi lain.
+
+Hasil putaran 6: lihat bagian "Putaran 6, hasil" di bawah. Batas kecil dan signifikan di atas adalah definisi saya yang ditetapkan sebelum mengukur; Pemilik dapat mengubahnya **sebelum** pengukuran, bukan sesudahnya.
+
+### Putaran 6, hasil
+
+Tiga putaran terpisah (`perf-prem-002-r6a.txt`, `-r6b.txt`, `-r6c.txt`), protokol dan ambang tidak diubah, tidak ada putaran yang dibuang atau diulang. Lingkungan: PostgreSQL 17.12 (x86_64-windows, lokal); data 13.051 siswa, 3.030 rombel, 101 sekolah; angkatan sasaran 1.051 kandidat (30 rombel grade 7); 20 pengulangan. **Catatan:** komputer dan versi PostgreSQL berbeda dari putaran 5 (17.11), dan mesin ini lebih cepat; angka absolut putaran 5 dan 6 **tidak boleh dibandingkan langsung**. Yang sah dibandingkan hanya C, EXISTS, dan subquery di dalam putaran 6.
+
+Median per putaran (ms). Kolom: SQL tanpa saringan / SQL C / SQL EXISTS / SQL subquery / HTTP Teacher / HTTP Student.
+
+| Tingkat | Putaran | tanpa | C | EXISTS | subquery | HTTP Teacher | HTTP Student |
+|---|---|---|---|---|---|---|---|
+| Siswa | a | 2,77 | 3,26 | 10,42 | 10,81 | 15,57 | 15,76 |
+| Siswa | b | 2,81 | 3,30 | 10,50 | 9,87 | 16,62 | 16,60 |
+| Siswa | c | 4,93 | 9,08 | 11,13 | 10,46 | 15,79 | 16,48 |
+| Kelas | a | 3,16 | 3,64 | 13,56 | 16,44 | 15,42 | 16,60 |
+| Kelas | b | 2,99 | 3,67 | 13,47 | 12,17 | 15,41 | 16,32 |
+| Kelas | c | 7,89 | 5,37 | 24,74 | 11,31 | 42,42 | 45,77 |
+| Sekolah | a | 3,26 | 3,81 | 4,46 | 10,12 | 16,37 | 17,10 |
+| Sekolah | b | 3,62 | 5,97 | 4,26 | 11,25 | 17,77 | 18,29 |
+| Sekolah | c | 3,27 | 4,26 | 4,47 | 11,00 | 15,00 | 17,15 |
+
+**Statistik penentu** (median dari tiga putaran, dihitung dari tabel di atas):
+
+| Tingkat | C\* (SQL) | rasio C (a, b, c) | E\* (EXISTS) | Q\* (subquery) | S\* (HTTP Student) | H\* (HTTP) | Ambang C |
+|---|---|---|---|---|---|---|---|
+| Siswa | +0,49 | 1,18 / 1,17 / 1,84 | +7,65 | +7,06 | 16,48 | +0,19 | terpenuhi |
+| Kelas | +0,48 | 1,15 / 1,23 / 0,68 | +10,48 | +9,18 | 16,60 | +1,18 | terpenuhi |
+| Sekolah | +0,99 | 1,17 / 1,65 / 1,30 | +1,20 | +7,63 | 17,15 | +0,73 | terpenuhi |
+
+**Penerapan aturan yang ditetapkan sebelum mengukur:** pada ketiga tingkat C\* <= +10 ms (juga <= 2 kali dasar), H\* <= +20 ms, dan S\* < 50 ms. Maka **C memenuhi kriteria "C berhasil"**. Kegagalan kecil dan signifikan tidak berlaku, jadi tidak ada perbaikan terbatas yang diperlukan.
+
+**Penyebab dari `EXPLAIN` tingkat kelas (konsisten di ketiga putaran):** pada C klausa kelas dievaluasi sebagai join filter atas kolom `rombels` dari baris yang sudah di-join; `shared hit` 5.885 dibanding 5.883 tanpa saringan; waktu eksekusi sekitar 2 sampai 4 ms. Pada EXISTS subplan kelas dijalankan 1.050 kali (sekali per kandidat), `shared hit` 15.334, waktu eksekusi sekitar 12 sampai 21 ms. Subquery memindai seluruh `students` (4.210 baris lolos dari 13.051), waktu eksekusi sekitar 10 sampai 17 ms. Ini sebab struktural (jumlah pekerjaan), bukan kebetulan kecepatan mesin.
+
+**Hal yang perlu diketahui sebelum memutuskan:**
+
+1. **Mesin lebih cepat memengaruhi ambang absolut.** EXISTS di mesin ini hampir memenuhi ambang (E\* +7,65 dan +1,20; hanya tingkat kelas +10,48 yang sedikit di atas +10 ms, dan sekitar 4,3 sampai 4,5 kali dasar pada putaran a dan b). Kemenangan C sebagian besar adalah *relatif*: C\* di bawah 1 ms melawan 7 sampai 10 ms pada EXISTS dan subquery di tingkat siswa dan kelas. Pada mesin atau database yang lebih lambat, selisih absolut itu membesar mengikuti rasio yang sama.
+2. **Putaran 6c tingkat kelas berderau.** Baseline HTTP Teacher 42,42 ms (putaran lain sekitar 15), SQL tanpa saringan 7,89 ms (lainnya sekitar 3), dan C\* negatif (-2,52 ms). Median tiga putaran meredam ini; keputusan tidak bergantung pada putaran 6c (dengan hanya putaran a dan b, hasilnya sama).
+3. **Putaran 6c tingkat siswa:** C 9,08 ms atau 1,84 kali dasar (dasar 4,93 ms, naik dari 2,8); masih di bawah 2 kali dan di bawah +10 ms, tetapi paling dekat ke batas dibanding putaran lain.
+4. **Bentuk ketiga aturan premium.** C menambah satu bentuk SQL aturan (di samping `evaluate()` dan `wherePremium()`), khusus ranking. Dijaga `PremiumRankingPredicateTest` (6 test, lulus di lokal), tetapi mengubah salah satu bentuk tanpa yang lain kini perlu perhatian reviewer pada tiga tempat. Argumen kesetaraan ada di bagian "Opsi C" di atas.
+5. **Belum diukur:** Preview dengan latensi Supabase (dikerjakan di FEAT-TEST-001); data produksi sungguhan; HTTP dan SQL untuk C pada angkatan jauh lebih besar dari 1.051 kandidat (tambahan C berbanding lurus dengan kandidat, tidak dengan ukuran tabel, menurut bentuk rencana; ini inferensi, bukan pengukuran).
+
+**Keputusan Pemilik (11 Des 2026): C dipertahankan**, berdasarkan hasil putaran 6 dan rekomendasi di atas. Opsi A (EXISTS apa adanya) tidak dipakai. PREM-002 belum dinyatakan selesai; masih menunggu review dan pengujian lanjutan.
+
+#### Tabel review (pemeriksaan pembanding oleh Claude, 11 Des 2026)
+
+| No | Yang diperiksa | Hasil | Catatan |
+|---|---|---|---|
+| 1 | Statistik penentu dihitung ulang dari tiga berkas `perf-prem-002-r6a/b/c.txt` | Sesuai tabel di atas | Median per tingkat dari tiga putaran. |
+| 2 | Aturan putaran 6 diterapkan persis seperti ditulis sebelum mengukur | Sesuai | Protokol dan ambang tidak diubah; tidak ada putaran dibuang atau diulang. |
+| 3 | Hasil test lokal Pemilik | Sesuai harapan | Filter `Premium` 76 passed + 1 dilewati; suite penuh 779 passed + 1 dilewati; 0 gagal. Dilaporkan Pemilik; **tidak dijalankan Claude** (sandbox tanpa PHP dan PostgreSQL). |
+| 4 | `FEAT-PREM-002-fix5.patch` lalu `fix6.patch` terhadap isi `origin/feat/prem-002` | Bersih | `git apply --check` di sandbox; urutan fix5 dahulu. |
+| 5 | `PremiumResolver::wherePremiumInRanking()` dibaca | Sesuai rencana | Nama tabel divalidasi regex, semua nilai di-bind, T dibulatkan dan perbandingan `>` strict seperti `wherePremium()`; tiga klausa sama dengan rumus di bagian Opsi C. |
+| 6 | `RankingService::baseQuery()` dibaca | Sesuai | Student tanpa scope mendapat `1 = 0` (fail-closed); Teacher tanpa saringan; query sudah join `rombels` dan `student_class_assignments`, jadi kolom yang dirujuk predikat tersedia. |
+| 7 | Komentar header `RankingService` (sekitar baris 31) masih menyebut `wherePremium` | Temuan kecil | Tidak diubah (di luar instruksi); perapian pada patch berikutnya. |
+| 8 | `PremiumRankingPredicateTest` dan `PremiumResolverSqlTest` | Tidak diverifikasi Claude | Hanya bergantung pada hasil lokal Pemilik (butir 3). |
+| 9 | Perilaku di Preview (latensi Supabase) dan data produksi | Belum diperiksa | Masuk FEAT-TEST-001. |
+
 ## Keputusan teknis yang saya ambil (mohon dikonfirmasi reviewer)
 
 1. Middleware **mengembalikan respons** `errorResponse(..., 403, [], 'premium_required')` (pola `CheckRole`), bukan melempar exception.
@@ -178,7 +330,7 @@ Karena `poin_awarded` per entri tetap tampil, Student non-premium dapat menjumla
 
 - Tidak ada migration, env, atau dependensi baru pada FEAT-PREM-002; ia bergantung pada migration `premium_until` (FEAT-PREM-001) yang jalan lebih dulu.
 - **Dampak FE:** `GET /gamification/me` dan `GET /rankings/*` kini bisa 403 `premium_required` untuk Student (tampilkan layar terkunci, bukan galat); `poin` dan `gamification_level` bisa `null` pada dashboard dan data siswa sendiri; `is_premium` dari PREM-001 menentukan tampilan. Pemilik menyampaikan ke tim FE.
-- Kinerja: saringan ranking (EXISTS berkorelasi) pada 1.051 kandidat: SQL +1,9 / +10,1 / +12,1 ms (tingkat sekolah / siswa / kelas, median), HTTP Student 24 / 35 / 48 ms (kelas: median dari tiga putaran). Tingkat kelas di atas ambang SQL dan tambahan HTTP; dicatat sebagai pengecualian yang **disahkan Pemilik** (5 Des 2026; bagian Putaran 4). Pengukuran di Preview (latensi Supabase) dikerjakan di FEAT-TEST-001.
+- Kinerja: pada protokol reviewer (3.030 rombel, 13.051 siswa, 1.051 kandidat) saringan ranking (EXISTS berkorelasi) menambah SQL +2,1 / +19,2 / +25,4 ms (tingkat sekolah / siswa / kelas) dan HTTP Student 24 / 54 / 67 ms (putaran 5). **Di atas ambang pada tingkat siswa dan kelas; keputusan Pemilik menunggu (bagian Putaran 5, hasil).** Dengan opsi C (putaran 6, mesin dan PostgreSQL 17.12 berbeda): SQL +0,49 / +0,48 / +0,99 ms (siswa / kelas / sekolah) dan HTTP Student 16,5 / 16,6 / 17,2 ms, ketiganya di bawah ambang; Pemilik memutuskan mempertahankan C (11 Des 2026). Pengukuran di Preview (latensi Supabase) dikerjakan di FEAT-TEST-001.
 
 ## Untuk reviewer
 
@@ -186,4 +338,4 @@ Karena `poin_awarded` per entri tetap tampil, Student non-premium dapat menjumla
 2. Pastikan tidak ada penyamaran `poin` yang ditambal per endpoint (hanya `DashboardService` dan `StudentResource`).
 3. Pastikan route `premium` selalu SESUDAH `role:` pada `gamification/me` dan `rankings/*` (urutan pemeriksaan).
 4. Perubahan test lama hanya pada fixture `makeSchool()` dan helper `PremiumTestHelpers::api()`; tidak ada ekspektasi test lama yang diubah.
-5. AC (7) sudah diputuskan dan disahkan Pemilik (B, lalu opsi 2, lalu pengecualian tercatat). Mohon periksa `wherePremium()` terhadap `evaluate()` dan kewajaran angka di bagian Putaran 4; tidak ada keputusan yang tersisa untuk reviewer di bagian ini.
+5. AC (7): putaran 5 menunjukkan ambang tidak terpenuhi; Pemilik memilih mencoba opsi C. Mohon periksa `wherePremiumInRanking()` (bentuk ketiga aturan premium) terhadap `evaluate()` dan argumen kesetaraannya, `PremiumRankingPredicateTest`, dan hasil putaran 6 (bagian "Putaran 6, hasil", termasuk catatan derau putaran 6c dan pengaruh mesin yang lebih cepat).
