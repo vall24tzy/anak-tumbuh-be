@@ -13,8 +13,7 @@ use App\Traits\ApiResponseTraits;
 use Maatwebsite\Excel\Facades\Excel;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
-// API Contract v1.2 §18/§28. Teacher only (Matrix — SA/HM tidak
-// create/import Student). Path top-level "student-imports" (bukan nested di
+// API Contract v1.2 §18/§28. Teacher; FEAT-ADMIN-002 (DS-02): + Super Admin (global). HM/Student tidak. Path top-level "student-imports" (bukan nested di
 // bawah "students") sesuai kontrak.
 
 class StudentImportController extends Controller
@@ -59,10 +58,10 @@ class StudentImportController extends Controller
             'created_by' => $user->id,
         ]);
 
-        // F-38 (keputusan FINAL pemilik): sama dengan Teacher import. Selalu sinkron untuk semua
-        // ukuran file sampai batas baris di atas, tanpa queue dan tanpa cabang jumlah baris; response
-        // selalu HTTP 200 dengan lima field kontrak (+ batch_id). F-37: exception di commit()
+        // F-38: selalu sinkron, response HTTP 200 dengan lima field kontrak (+ batch_id). F-37: exception di commit()
         // menandai batch 'failed' (tidak tertahan di 'processing') lalu dilempar ulang.
+        // FEAT-ADMIN-002: import ALL-OR-NOTHING (Teacher dan Super Admin). `committed` = false berarti TIDAK ADA siswa
+        // yang tersimpan; batch ditandai 'rejected' dan errors[] tersimpan supaya bisa dibaca lewat status.
         try {
             $result = $this->service->commit($file, $rombelId);
         } catch (\Throwable $e) {
@@ -72,7 +71,7 @@ class StudentImportController extends Controller
         }
 
         $batch->update([
-            'status'      => 'done',
+            'status'      => $result['committed'] ? 'done' : 'rejected',
             'total'       => $result['total_rows'],
             'success'     => $result['successful_rows'],
             'failed'      => $result['rejected_rows'],

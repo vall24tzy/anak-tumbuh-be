@@ -262,9 +262,10 @@ class StudentImportTest extends TestCase
     }
 
     /** @test */
-    public function super_admin_dan_headmaster_tidak_bisa_akses_endpoint_import_403(): void
+    public function headmaster_tidak_bisa_akses_endpoint_import_403(): void
     {
-        $saUser = User::create(['role' => 'super_admin', 'username' => 'admin1', 'password' => 'secret']);
+        // FEAT-ADMIN-002 (DS-02): Super Admin kini BOLEH (diuji di SuperAdminStudentCreateImportTest); Headmaster tetap 403.
+        $saUser = User::create(['role' => 'headmaster', 'username' => 'hm-import-403', 'password' => 'secret']);
 
         $file = $this->makeXlsx([['Siswa Satu', '0051111111', 'laki-laki']]);
 

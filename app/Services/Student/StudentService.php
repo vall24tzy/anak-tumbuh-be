@@ -6,6 +6,7 @@ use App\Services\User\AuditLogService;
 use App\Exceptions\ApiException;
 use App\Models\Headmaster;
 use App\Models\QrToken;
+use App\Models\Rombel;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\School\TeacherScopeService;
@@ -167,23 +168,58 @@ class StudentService
     }
 
     /**
-     * POST /api/v1/students — Teacher only, own active rombel (Matrix #7).
-     * 1 DB transaction: user + student (+ qr_tokens kalau Student baru) +
-     * student_class_assignments. NISN existing (sekolah sama) -> reuse Student,
-     * TIDAK membuat identity baru; cross-school -> 403 (Dokumen v4.0 §5.4/§12).
+     * FEAT-ADMIN-002 (DS-02): scope create/import Student = {school_id, rombel_id, academic_year_id}.
+     * Teacher: dari assignment aktifnya (perilaku lama, pesan galat sama). Super Admin: global, diturunkan dari Rombel
+     * yang diminta; Rombel harus berada pada Academic Year yang is_active di sekolahnya (DS 2.2), selain itu 422.
+     * Dipakai store() dan StudentImportService::assertOwnActiveRombel() supaya satu aturan.
      */
-    public function store(array $data): Student
+    public function createScope($user, int $rombelId): object
     {
-        $user = $this->currentUser();
+        if ($user->role === 'super_admin') {
+            $rombel = Rombel::find($rombelId);
+
+            if (!$rombel) {
+                throw new HttpException(404, 'Rombel tidak ditemukan');
+            }
+
+            if (!$rombel->academicYear?->is_active) {
+                throw new HttpException(422, 'Rombel tidak berada pada Academic Year aktif sekolahnya');
+            }
+
+            return (object) [
+                'school_id'        => $rombel->school_id,
+                'rombel_id'        => $rombel->id,
+                'academic_year_id' => $rombel->academic_year_id,
+            ];
+        }
+
         $assignment = $this->teacherScope->activeAssignment($user);
 
         if (!$assignment) {
             throw new HttpException(403, 'Anda belum memiliki active rombel');
         }
 
-        if ((int) $data['rombel_id'] !== $assignment->rombel_id) {
+        if ($rombelId !== $assignment->rombel_id) {
             throw new HttpException(403, 'Anda hanya boleh create Student pada own active rombel');
         }
+
+        return $assignment;
+    }
+
+    /**
+     * POST /api/v1/students — Teacher only, own active rombel (Matrix #7).
+     * 1 DB transaction: user + student (+ qr_tokens kalau Student baru) +
+     * student_class_assignments. NISN existing (sekolah sama) -> reuse Student,
+     * TIDAK membuat identity baru; cross-school -> 403 (Dokumen v4.0 §5.4/§12).
+     */
+    /**
+     * @param bool $deferAudit true = pemanggil (import all-or-nothing) menulis audit sendiri SETELAH commit seluruh
+     *                         batch; audit yang gagal di dalam transaksi PostgreSQL membuat transaksi aborted.
+     */
+    public function store(array $data, bool $deferAudit = false): Student
+    {
+        $user = $this->currentUser();
+        $assignment = $this->createScope($user, (int) $data['rombel_id']);
 
         $logoFile = $data['photo'] ?? null;
         unset($data['photo']);
@@ -290,6 +326,11 @@ class StudentService
             // F-06: sisa foto lama di disk publik (sebelum relokasi) ikut dihapus setelah
             // upload baru sukses, supaya tidak ada salinan publik yang tertinggal.
             $this->uploadService->delete($photo->old, 'public');
+        }
+
+        // FEAT-ADMIN-002 (keputusan pemilik A): hanya aksi Super Admin diaudit (`student_create`); Teacher tidak berubah.
+        if ($user->role === 'super_admin' && !$deferAudit) {
+            $this->auditLog->record($user, 'student_create', $student->user);
         }
 
         return $student->fresh()->load(['school', 'user']);

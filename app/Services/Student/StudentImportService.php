@@ -5,6 +5,9 @@ namespace App\Services\Student;
 use App\Exceptions\ApiException;
 use App\Services\Import\ImportService;
 use App\Services\School\TeacherScopeService;
+use App\Services\User\AuditLogService;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
 // IMPORT-001 — API Contract v1.2 §18/§28, Dokumen v4.0 §6.2. Teacher-only,
@@ -36,7 +39,7 @@ class StudentImportService
      * TIDAK ADA Classroom/Grade Level/Email — grade_level kini murni dari
      * rombels.grade_level (Master Rombel), bukan input per-Student.
      */
-    protected function buildImporter(?int $rombelId = null): ImportService
+    protected function buildImporter(): ImportService
     {
         return new ImportService(
             columnMap: [
@@ -52,9 +55,6 @@ class StudentImportService
                 'nisn'   => ['required', 'string', 'max:20'],
                 'gender' => ['required', 'in:laki-laki,perempuan'],
             ],
-            rowProcessor: $rombelId ? function (array $row) use ($rombelId) {
-                return $this->processRow($row, $rombelId);
-            } : null,
         );
     }
 
@@ -70,7 +70,8 @@ class StudentImportService
         $row['rombel_id'] = $rombelId;
 
         try {
-            return $this->studentService->store($row);
+            // FEAT-ADMIN-002: audit Super Admin ditunda sampai batch commit (lihat commit()).
+            return $this->studentService->store($row, true);
         } catch (ApiException $e) {
             // F-53: error yang menyebut field (details[0].field, mis. nisn_conflicts_with_staff_username)
             // dilaporkan per-baris dengan field itu; yang tidak punya details tetap field null seperti sebelumnya.
@@ -102,6 +103,15 @@ class StudentImportService
     public function assertOwnActiveRombel(int $rombelId): void
     {
         $user = $this->currentUser();
+
+        // FEAT-ADMIN-002 (DS-02): Super Admin global; rombel harus ada dan berada pada Academic Year aktif
+        // sekolahnya (aturan yang sama dengan POST /students, satu sumber di StudentService::createScope()).
+        if ($user->role === 'super_admin') {
+            $this->studentService->createScope($user, $rombelId);
+
+            return;
+        }
+
         $assignment = $this->teacherScope->activeAssignment($user);
 
         if (!$assignment || $assignment->rombel_id !== $rombelId) {
@@ -127,35 +137,73 @@ class StudentImportService
     }
 
     /**
-     * Commit — WAJIB revalidasi penuh (authorization + business rule) di
-     * server, tidak percaya hasil preview client (API Contract §18/§28).
-     * Revalidasi tercapai otomatis karena SETIAP baris lewat
-     * StudentService::store() yang scope-check-nya berjalan penuh tiap kali.
+     * Commit ALL-OR-NOTHING (FEAT-ADMIN-002, keputusan pemilik; berlaku Teacher dan Super Admin): bila ada SATU
+     * baris tidak valid (struktural atau aturan bisnis), TIDAK ADA siswa yang tersimpan. Semua baris tetap diperiksa
+     * supaya seluruh kesalahan dilaporkan sekaligus (row, field, code, message); perubahan database dibungkus satu
+     * transaksi luar yang di-rollback bila ada kesalahan atau exception. store() per baris memakai transaksi bersarang
+     * (savepoint), jadi baris gagal tidak membuat transaksi luar aborted.
+     * Revalidasi otorisasi + aturan bisnis tetap lewat StudentService::store() tiap baris (API Contract §18/§28).
+     * Hasil: bentuk respons lama + `committed`. Ditolak: successful_rows = 0, rejected_rows = jumlah baris bermasalah.
      */
     public function commit($file, int $rombelId): array
     {
         $this->assertOwnActiveRombel($rombelId);
 
-        $result = $this->buildImporter($rombelId)->generate($file);
+        $validated = $this->buildImporter()->validate($file);
+        $total = count($validated['valid']) + count($validated['invalid']);
+        $failed = $validated['invalid'];
+        $created = [];
 
-        return $this->normalizeResult($result);
-    }
+        DB::beginTransaction();
 
-    /**
-     * Transformasi shape generik ImportService
-     * ({total, success, failed, failed_rows: [{row, errors: {field: [msg]}}]})
-     * -> shape final API Contract §9/§18:
-     * {total_rows, processed_rows, successful_rows, rejected_rows,
-     *  errors: [{row, field, code, message}]}.
-     */
-    protected function normalizeResult(array $result): array
-    {
+        try {
+            foreach ($validated['valid'] as $row) {
+                try {
+                    $created[] = $this->processRow($row['data'], $rombelId);
+                } catch (\Throwable $e) {
+                    $failed[] = [
+                        'row'    => $row['row'],
+                        'errors' => ['general' => [$e instanceof QueryException
+                            ? 'Gagal disimpan — kemungkinan data duplikat dengan baris lain di file ini.'
+                            : $e->getMessage()]],
+                    ];
+                }
+            }
+
+            if ($failed !== []) {
+                DB::rollBack();
+                $created = [];
+            } else {
+                DB::commit();
+            }
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            throw $e;
+        }
+
+        if ($failed === []) {
+            // Audit SESUDAH commit (non-blocking): hanya aksi Super Admin (keputusan pemilik A).
+            $user = $this->currentUser();
+
+            if ($user->role === 'super_admin') {
+                foreach ($created as $student) {
+                    app(AuditLogService::class)->record($user, 'student_create', $student->user);
+                }
+            }
+        }
+
+        usort($failed, fn ($a, $b) => $a['row'] <=> $b['row']);
+
+        $rejectedRows = count(array_unique(array_column($failed, 'row')));
+
         return [
-            'total_rows'      => $result['total'],
-            'processed_rows'  => $result['total'],
-            'successful_rows' => $result['success'],
-            'rejected_rows'   => $result['failed'],
-            'errors'          => $this->normalizeErrors($result['failed_rows']),
+            'committed'       => $failed === [],
+            'total_rows'      => $total,
+            'processed_rows'  => $total,
+            'successful_rows' => $failed === [] ? $total : 0,
+            'rejected_rows'   => $rejectedRows,
+            'errors'          => $this->normalizeErrors($failed),
         ];
     }
 

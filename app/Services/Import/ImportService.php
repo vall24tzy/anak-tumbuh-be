@@ -221,6 +221,15 @@ class ImportService
         return ['valid' => $valid, 'invalid' => $invalid];
     }
 
+    /**
+     * FEAT-ADMIN-002: akses publik ke hasil validasi struktural ({valid: [{row, data}], invalid: [{row, errors}]})
+     * untuk import all-or-nothing Student. Tidak mengubah preview() maupun generate() (dipakai juga Teacher Import).
+     */
+    public function validate($file): array
+    {
+        return $this->validateRows($file);
+    }
+
     public function preview($file): array
     {
         $result = $this->validateRows($file);

@@ -15,8 +15,10 @@ Route::prefix('students')
         // F-06: foto Student privat. Otorisasi di service = scope GET /students/{id}.
         Route::get('/{id}/photo', [StudentController::class, 'photo'])->name('students.photo');
 
+        // FEAT-ADMIN-002 (DS-02): create Student juga untuk Super Admin (global). Update/reset-password tetap Teacher.
+        Route::post('/', [StudentController::class, 'store'])->middleware('role:teacher,super_admin');
+
         Route::middleware('role:teacher')->group(function () {
-            Route::post('/', [StudentController::class, 'store']);
             Route::patch('/{id}', [StudentController::class, 'update']);
             Route::post('/{id}/reset-password', [StudentController::class, 'resetPassword'])
                 ->middleware('throttle.password');
@@ -28,7 +30,8 @@ Route::prefix('students')
 // kontrak — menggantikan path lama "students/import/*" (role:1,2,3, SA/HM
 // diizinkan) yang sudah tidak sesuai baseline final.
 Route::prefix('student-imports')
-    ->middleware(['jwt', 'role:teacher'])
+    // FEAT-ADMIN-002 (DS-02): + Super Admin. status tetap hanya terbaca oleh PEMILIK batch (F-32).
+    ->middleware(['jwt', 'role:teacher,super_admin'])
     ->group(function () {
         Route::get('template', [StudentImportController::class, 'template']);
         Route::post('preview', [StudentImportController::class, 'preview']);
