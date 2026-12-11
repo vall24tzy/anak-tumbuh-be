@@ -185,3 +185,32 @@ Menyempurnakan DF-06 dan DF-04 (bagian 1 dan bagian 7 tidak diubah). Kartu QR me
 | Penegasan A1: kecamatan dan kabupaten pada `school` di `GET /auth/me` untuk Headmaster dan Teacher (bagian 10) | Faisal Nisrina (Pemilik = Orang 2) | 10 Des 2026 |
 
 **Catatan pencatatan tanda tangan:** nama dan tanggal pada baris persetujuan dokumen ini dimasukkan oleh Claude Peninjau atas instruksi tertulis eksplisit Pemilik (percakapan Peninjau, 10 Des 2026). Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi Pemilik tersebut dan riwayat commit repo.
+
+## 11. Keputusan DF-22 (penyedia pembayaran) dan status DF-20 (hosting produksi) (11 Des 2026)
+
+Mengisi dua keputusan yang pada bagian 2 masih terbuka. Bagian 1 sampai 10 **tidak diubah**; teks bagian 2 (baris DF-22 berstatus USULAN) dan baris terakhir bagian 5 dibiarkan sebagai riwayat dan, untuk DF-22, **digantikan oleh bagian ini**.
+
+| ID | Keputusan | Catatan |
+|---|---|---|
+| DF-22 | **DIPUTUSKAN: Midtrans** sebagai penyedia pembayaran AnakTumbuh. | Pilihan Pemilik. Perbandingan penuh antar penyedia (biaya, syarat akun, sandbox, dokumentasi webhook, waktu verifikasi) **tidak dituntaskan** sebelum memilih; penyedia lain tidak dibandingkan. **Verifikasi akun Midtrans tetap harus dilakukan** (FEAT-LEGAL-001) sebelum integrasi dipakai untuk transaksi sungguhan; syarat dokumen dan metode bayar yang dapat diaktifkan untuk jenis akun yang didaftarkan diperiksa saat pendaftaran, bukan diasumsikan di dokumen ini. |
+| DF-20 | **TETAP DITUNDA**, bukan keputusan hosting produksi final. | Untuk sementara seluruh layanan tetap memakai paket gratis. Peningkatan ke paket berbayar atau infrastruktur produksi menjadi pekerjaan terpisah yang dibahas setelah Pemilik menetapkan pilihan hosting. |
+
+**Yang tidak berubah (tetap berlaku):**
+- Uang sungguhan tidak boleh diterima di Vercel Hobby atau Supabase Free (D-32, D-33; bagian 2 DF-20). Selama DF-20 tertunda, pembayaran sungguhan **tidak dibuka**.
+- Pemisahan database: Preview tidak menunjuk database Production, dan database pengujian terpisah dari database sebenarnya (bagian 9).
+- `PAYMENT_FAKE_ENABLED` hanya pada scope Preview; Production tidak memuat `PAYMENT_GATEWAY=fake` maupun `PAYMENT_FAKE_ENABLED` (bagian 9).
+- DF-20 harus diputuskan paling lambat sebelum FEAT-RELEASE-001 (bagian 2).
+
+**Dampak ke task:**
+- FEAT-PAY-004: adapter yang dibangun adalah adapter **Midtrans**; mulai setelah FEAT-PAY-001, FEAT-PAY-002, dan akun sandbox dari FEAT-LEGAL-001 tersedia (dependency tidak berubah).
+- FEAT-LEGAL-001: dapat dimulai (menunggu DF-22 sudah terpenuhi); verifikasi akun Midtrans termasuk lingkupnya.
+- FEAT-HOST-001 dan FEAT-RELEASE-001: tetap menunggu DF-20.
+- FEAT-PAY-001 dan FEAT-PAY-002 (FakeGateway) dan FEAT-PAY-003 (uji sandbox) tidak terpengaruh.
+
+**Persetujuan bagian 11:**
+
+| Keputusan | Disetujui oleh | Tanggal |
+|---|---|---|
+| DF-22: Midtrans; DF-20: tetap ditunda (bagian 11) | Pemilik (peran dipegang pengembang backend tunggal) | 11 Des 2026 |
+
+**Catatan pencatatan:** baris persetujuan ini ditulis oleh Claude atas instruksi tertulis eksplisit Pemilik dalam percakapan 11 Des 2026. Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi tersebut dan riwayat commit repo. Kolom nama sengaja tidak diisi nama pribadi; isi bila diperlukan.
