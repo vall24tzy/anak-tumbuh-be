@@ -5,9 +5,9 @@ Cabang kerja: `feat/pay-002`, dari `feat/pay-001` (`17bb077`). Catatan implement
 
 ## Status
 
-**Kode selesai ditulis; test BELUM dijalankan.** Sandbox tidak punya PHP. Satu-satunya pemeriksaan otomatis yang dilakukan: sintaks semua berkas PHP yang ditambah atau diubah (parser PHP 8): 0 gagal. Itu hanya memastikan sintaks sah. Hasil test yang sah hanya dari komputer lokal (PHP 8.3.30).
+**Kode selesai; test lokal lulus (lihat "Hasil lokal").** Sandbox tidak punya PHP; di sandbox hanya sintaks semua berkas PHP yang ditambah atau diubah yang diperiksa (parser PHP 8): 0 gagal. Hasil test yang sah hanya dari komputer lokal (PHP 8.3.30).
 
-Hasil lokal: **BELUM DIISI**.
+Hasil lokal: lihat bagian "Hasil lokal" di bawah.
 
 ## Pemeriksaan dependency dan dasar (12 Des 2026, dari GitHub)
 
@@ -64,4 +64,10 @@ Hasil lokal: **BELUM DIISI**.
 
 ## Hasil lokal
 
-(belum diisi: tulis jumlah lulus, gagal, dan keluaran test yang gagal)
+Komputer lokal, PHP 8.3.30, cabang `feat/pay-002` (patch `FEAT-PAY-002.patch` di atas `17bb077`); dilaporkan Pemilik, 12 Des 2026:
+
+- `php artisan migrate`: berhasil (`2026_12_10_100000_create_premium_plans_table`, `2026_12_10_100100_create_premium_orders_table`, `2026_12_12_100000_create_payment_webhook_events_table`).
+- `php artisan test --filter=PaymentWebhookTest`: **28 lulus** (185 assertion), 54,61 detik.
+- `php artisan test` penuh: **854 lulus, 0 gagal** (5.422 assertion), 350,48 detik (826 test lama + 28 test baru).
+
+Belum terbukti (tetap terbuka): dua webhook yang benar-benar serentak, throttle per IP di Preview (`TRUSTED_PROXIES`), dan perilaku dengan penyedia nyata (FEAT-PAY-004).

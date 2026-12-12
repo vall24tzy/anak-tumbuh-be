@@ -1,7 +1,7 @@
 # FEAT-PAY-002 — Webhook pembayaran dan aktivasi premium (catatan implementasi)
 
 Tanggal: 12 Des 2026 · Dasar: Task Board Fitur v2.0 baris FEAT-PAY-002; API-Contract-v1.3-Addendum-FEAT-Payment.md bagian 7, 8, 9, 10, 11, 13 (di `feat/doc-003`, `d414ece`, termasuk koreksi 12 Des: rahasia kosong = 503); DB-Design-v1.5-Errata-FEAT-Payment.md bagian 1.3; SoT-Amendment-FEAT-DF01-DF22.md bagian 9 (KP-1 s/d KP-8, T-2b) dan bagian 11 (DF-22 = Midtrans); Matrix v5.4 DRAF_2 #82.
-Status: kode ditulis dan sintaksnya diperiksa (parser PHP 8). **Test BELUM dijalankan** (PHP tidak ada di sandbox). Hasil sah hanya dari komputer lokal; lihat `docs/team-log/FEAT-PAY-002.md`.
+Status: kode selesai. Hasil test lokal (12 Des 2026): `PaymentWebhookTest` 28 lulus; test penuh 854 lulus, 0 gagal (rincian di `docs/team-log/FEAT-PAY-002.md`). Sandbox tidak punya PHP; hasil sah hanya dari komputer lokal.
 Basis cabang: `feat/pay-001` (`17bb077`), yang memuat `feat/audit-001` (d27c557) dan `feat/prem-001` (b4ac975). Dependency: FEAT-PAY-001 (ada), FEAT-DOC-003 dinyatakan DONE oleh Pemilik pada 12 Des 2026 (revisi 3 tanpa koreksi yang menahan; koreksi 503 `fake_disabled` d414ece).
 
 ## 1. Cakupan
