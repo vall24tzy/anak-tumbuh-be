@@ -30,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerLoginIdentifierLimiter();
         $this->registerPasswordChangeLimiter();
+        $this->registerPremiumOrderLimiter();
     }
 
     /**
@@ -73,6 +74,18 @@ class AppServiceProvider extends ServiceProvider
     protected function registerPasswordChangeLimiter(): void
     {
         RateLimiter::for('password-change', function (Request $request) {
+            return Limit::perMinute(10)->by('user:' . (auth('api')->id() ?? 'anon'));
+        });
+    }
+
+    /**
+     * FEAT-PAY-001 (Contract Payment 4.1): pembuatan pesanan premium dibatasi 10 per menit PER AKUN (kunci = id user
+     * dari guard `api`). Diterapkan lewat ThrottlePremiumOrder (bukan `throttle:` bawaan) supaya berjalan sesudah
+     * `jwt` dan `role`, dengan alasan yang sama seperti `password-change`.
+     */
+    protected function registerPremiumOrderLimiter(): void
+    {
+        RateLimiter::for('premium-order', function (Request $request) {
             return Limit::perMinute(10)->by('user:' . (auth('api')->id() ?? 'anon'));
         });
     }

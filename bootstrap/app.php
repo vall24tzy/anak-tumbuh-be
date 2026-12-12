@@ -31,6 +31,8 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->alias([
             'throttle.password' => \App\Http\Middleware\ThrottlePasswordChange::class,
+            // FEAT-PAY-001: 10 pembuatan pesanan premium per menit per akun (Contract Payment 4.1).
+            'throttle.premium-order' => \App\Http\Middleware\ThrottlePremiumOrder::class,
             // Stage 0-B (F-14/F-24/F-29): Authenticate bawaan + cek sidik jari password + gate lifecycle.
             'jwt' => \App\Http\Middleware\AuthenticateActiveSession::class,
             'role' => \App\Http\Middleware\CheckRole::class,

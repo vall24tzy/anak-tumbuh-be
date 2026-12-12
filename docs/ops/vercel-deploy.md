@@ -99,6 +99,11 @@ Kolom "Nilai yang dimaksud" memuat pilihan nilai, bukan nilai rahasia. Rahasia h
 | `LOG_LEVEL` | opsional | mis. `warning` |
 | `LOG_STACK`, `LOG_DAILY_DAYS`, `LOG_DEPRECATIONS_CHANNEL` | tidak | hanya relevan untuk channel stack/daily |
 | `SEED_SUPER_ADMIN_PASSWORD` | **hanya langkah seed** | password awal Super Admin (rahasia; dibaca `config/app.php` dan `DatabaseSeeder`) |
+| `PAYMENT_GATEWAY` | fitur pembayaran | kode penyedia aktif: `fake` (uji) atau kode adapter nyata (FEAT-PAY-004, belum ada). **Production tidak boleh `fake`** (FEAT-PAY-001) |
+| `PAYMENT_FAKE_ENABLED` | hanya Preview | `true` hanya pada scope **Preview**; **jangan diisi di Production**. `fake` hanya dilayani bila `PAYMENT_GATEWAY=fake` DAN flag ini `true` DAN `PAYMENT_FAKE_WEBHOOK_SECRET` terisi; selain itu 503 `fake_disabled`. Sengaja tidak ada di `.env.example` |
+| `PAYMENT_FAKE_WEBHOOK_SECRET` | hanya Preview | rahasia HMAC webhook `fake` (rahasia; kosong = semua event ditolak) |
+| `PAYMENT_ORDER_TTL_MINUTES` | tidak | masa berlaku pesanan `pending` dalam menit; nilai awal `1440` (24 jam) |
+| `PAYMENT_RETURN_URL` | tidak | URL tujuan kembali setelah bayar di halaman penyedia (opsional) |
 | `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_ENCRYPT`, `SESSION_PATH`, `SESSION_DOMAIN` | tidak | sesi tidak dipakai (API JWT stateless) |
 | `QUEUE_CONNECTION`, `BROADCAST_CONNECTION` | tidak | antrean dan broadcast tidak dipakai; import sinkron, tanpa scheduler |
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_ENCRYPTION`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | tidak | tidak ada pemanggilan `Mail::` di `app/` |
