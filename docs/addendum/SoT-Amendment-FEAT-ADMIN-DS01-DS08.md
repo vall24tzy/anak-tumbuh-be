@@ -2,6 +2,8 @@
 
 **Revisi v2 (9 Des 2026, Peninjau), cabang (K6): `docs/feat-admin`.** Memuat jawaban Pemilik atas K4 dan klarifikasinya, persetujuan DS-06 dan DS-07, pencatatan eksplisit pembalikan keputusan FINAL (bagian 3a), dan daftar informasi yang belum terverifikasi (bagian 5a). Ditandatangani Pemilik 10 Des 2026; penandatanganan ini bukan izin merge atau rilis Production.
 
+**Koreksi redaksi (12 Des 2026, bukan keputusan baru; tanda tangan dan status dokumen ini tidak berubah):** dua kalimat tentang akses Teacher ke rombel lain pada tabel bagian 2.1 (baris `POST /rombels/{rombel_id}/qr-cards`) dan bagian 4 ditulis "tetap 404 identik" untuk semua rombel lain. Aturan yang sudah berlaku dan diimplementasikan sejak FEAT-QR-001 membedakan dua kasus: rombel sekolah lain atau tidak ada = 404 identik; rombel lain di sekolah yang sama (bukan rombel aktif Teacher) = 403. Dua kalimat itu diperbaiki di tempat dan teks semula dicantumkan dalam tanda kurung siku "[Koreksi redaksi 12 Des 2026: semula ...]".
+
 **Tanggal draf:** 8 Des 2026 · **Pemilik project:** Faisal Nisrina (Pemilik = Orang 2; juga Super Admin yang menjalankan fitur ini) · **Persetujuan:** hanya Pemilik (DF-02) · **Posisi dalam hierarki:** sejajar `SoT-Amendment-FEAT-DF01-DF22.md`. Dokumen ini hanya mengubah hal yang disebut di bagian 3; semua keputusan DF-xx lain tetap berlaku.
 
 Berkas ini mencatat **fitur tambahan Super Admin**: Pemilik, sebagai Super Admin, membantu sekolah mana pun (dan memudahkan pemasaran) dengan memasukkan atau mengimpor siswa, menerbitkan kartu QR per kelas, dan mencetak ulang kartu yang hilang. Dibuat sebagai dokumen baru agar jelas bahwa ini fitur baru yang resmi dan dibicarakan dengan Pemilik, bukan koreksi diam-diam atas DF-xx. Perubahan kontrak ditulis **di berkas ini juga** (bagian 2) supaya task dapat dikerjakan tanpa addendum terpisah.
@@ -27,7 +29,7 @@ Prinsip: **hanya otorisasi yang melebar**; bentuk request dan response tidak ber
 
 | Endpoint | Sebelum | Sesudah | Catatan |
 |---|---|---|---|
-| `POST /rombels/{rombel_id}/qr-cards` | Teacher own active rombel | Teacher (own, tetap) **+ Super Admin (global)** | Rombel tidak ada: 404. Teacher ke rombel lain: tetap 404 identik. Headmaster dan Student: tetap 403. Throttle 5 per menit per akun tetap. Respons identik (termasuk `data.school`). Audit `qr_regenerate` per siswa, aktor Super Admin. |
+| `POST /rombels/{rombel_id}/qr-cards` | Teacher own active rombel | Teacher (own, tetap) **+ Super Admin (global)** | Rombel tidak ada: 404. Teacher: rombel sekolah lain atau tidak ada tetap 404 identik; rombel lain di sekolah yang sama (bukan rombel aktif Teacher) tetap 403 `forbidden` [Koreksi redaksi 12 Des 2026: semula "Teacher ke rombel lain: tetap 404 identik."]. Headmaster dan Student: tetap 403. Throttle 5 per menit per akun tetap. Respons identik (termasuk `data.school`). Audit `qr_regenerate` per siswa, aktor Super Admin. |
 | `POST /qr-tokens/{student_id}/regenerate` | Teacher own active rombel | Teacher (own, tetap) **+ Super Admin (global)** | Siswa tidak ada: 404. Audit `qr_regenerate`, aktor Super Admin. Regenerate satuan tetap tidak ikut kunci kartu sekelas (sudah diterima di SoT FEAT bagian 8). |
 | `POST /students` | Teacher only | Teacher (own) **+ Super Admin (global)** | Body sudah memuat `rombel_id`. Super Admin boleh ke rombel mana pun yang ada pada Academic Year aktif sekolahnya. |
 | `POST /student-imports/preview`, `POST /student-imports/commit`, `GET /student-imports/template` | Teacher only | Teacher (own) **+ Super Admin (global)** | Request sama (`file` + `rombel_id`). Semua aturan bisnis import (NISN, duplicate_assignment, assignment_conflict, unknown_rombel, partial processing) **tidak berubah**. |
@@ -103,7 +105,7 @@ Item bertambah tiga field; tiga field lain dan urutan tidak berubah.
 | FE-ADMIN-001..003 | Tim FE | Layar Super Admin: pilih sekolah, daftar kelas, buat kartu dan cetak (komponen kartu yang sama), tambah dan impor siswa, cetak ulang satuan | setelah kontrak ini disahkan |
 | FEAT-TEST-001 | Bersama | Tambah kasus Super Admin (hak, scope global, role lain 403, kartu kosong untuk siswa yang sudah punya) | setelah merge |
 
-Pengujian wajib per task: Super Admin boleh dan hasilnya sama dengan Teacher; Headmaster dan Student 403; Teacher scope **tidak berubah** (rombel lain tetap 404 identik); aktor audit Super Admin; test lama tetap hijau tanpa mengubah asersi.
+Pengujian wajib per task: Super Admin boleh dan hasilnya sama dengan Teacher; Headmaster dan Student 403; Teacher scope **tidak berubah** (rombel sekolah lain atau tidak ada tetap 404 identik; rombel lain di sekolah yang sama tetap 403) [Koreksi redaksi 12 Des 2026: semula "rombel lain tetap 404 identik"]; aktor audit Super Admin; test lama tetap hijau tanpa mengubah asersi.
 
 ## 5. Prasyarat non-kode
 
