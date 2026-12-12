@@ -103,6 +103,7 @@ Kolom "Nilai yang dimaksud" memuat pilihan nilai, bukan nilai rahasia. Rahasia h
 | `PAYMENT_FAKE_ENABLED` | hanya Preview | `true` hanya pada scope **Preview**; **jangan diisi di Production**. `fake` hanya dilayani bila `PAYMENT_GATEWAY=fake` DAN flag ini `true` DAN `PAYMENT_FAKE_WEBHOOK_SECRET` terisi; selain itu 503 `fake_disabled`. Sengaja tidak ada di `.env.example` |
 | `PAYMENT_FAKE_WEBHOOK_SECRET` | hanya Preview | rahasia HMAC webhook `fake` (rahasia; kosong = semua event ditolak) |
 | `PAYMENT_ORDER_TTL_MINUTES` | tidak | masa berlaku pesanan `pending` dalam menit; nilai awal `1440` (24 jam) |
+| `PAYMENT_MIN_AMOUNT_IDR` | tidak | batas minimum nominal transaksi (rupiah), diperiksa saat transaksi dibuat; nilai awal `1` (tidak membatasi). Isi dengan batas penyedia nyata saat FEAT-PAY-004 |
 | `PAYMENT_RETURN_URL` | tidak | URL tujuan kembali setelah bayar di halaman penyedia (opsional) |
 | `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_ENCRYPT`, `SESSION_PATH`, `SESSION_DOMAIN` | tidak | sesi tidak dipakai (API JWT stateless) |
 | `QUEUE_CONNECTION`, `BROADCAST_CONNECTION` | tidak | antrean dan broadcast tidak dipakai; import sinkron, tanpa scheduler |

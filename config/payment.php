@@ -14,6 +14,11 @@ return [
     // KP-2: masa berlaku pesanan pending (menit); bawaan 24 jam.
     'order_ttl_minutes' => (int) env('PAYMENT_ORDER_TTL_MINUTES', 1440),
 
+    // C-7 / N-2: batas minimum nominal (rupiah) per transaksi, diperiksa SAAT TRANSAKSI DIBUAT. Nilai awal 1 sama
+    // dengan batas skema (price_idr > 0) sehingga tidak membatasi apa pun; isi dengan batas penyedia nyata saat
+    // FEAT-PAY-004 (nilainya BELUM diverifikasi di sumber mana pun, jadi tidak ditebak di sini).
+    'min_amount_idr' => (int) env('PAYMENT_MIN_AMOUNT_IDR', 1),
+
     // URL tujuan kembali setelah bayar di halaman penyedia (dikirim ke penyedia).
     'return_url' => env('PAYMENT_RETURN_URL'),
 

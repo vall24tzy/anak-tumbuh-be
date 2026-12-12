@@ -129,6 +129,13 @@ class PremiumOrderService
     /** Langkah createTransaction + simpan payment_url (Contract 4.1 butir 4-5; T-3; N-2). */
     protected function provision(PremiumOrder $order, PaymentGateway $gateway): PremiumOrder
     {
+        // C-7 / N-2 (keputusan pemilik 10 Des 2026; Contract 3.2): batas minimum nominal diperiksa SAAT TRANSAKSI
+        // DIBUAT, bukan saat paket dibuat. Nominal di bawah batas = penolakan permanen yang sama dengan penolakan
+        // penyedia (pesanan `failed`/`gateway_rejected`, 422), tanpa memanggil penyedia.
+        if ((int) $order->amount_idr < (int) config('payment.min_amount_idr', 1)) {
+            $this->rejectPermanently($order);
+        }
+
         try {
             $tx = $gateway->createTransaction(
                 $order->gateway_order_id,
@@ -138,19 +145,7 @@ class PremiumOrderService
                 config('payment.return_url') ?: null,
             );
         } catch (GatewayRejectedException) {
-            PremiumOrder::query()
-                ->whereKey($order->id)
-                ->where('status', PremiumOrder::STATUS_PENDING)
-                ->update([
-                    'status'         => PremiumOrder::STATUS_FAILED,
-                    'failure_reason' => PremiumOrder::FAILURE_GATEWAY_REJECTED,
-                ]);
-
-            Log::warning('premium order: gateway rejected transaction', ['order_id' => $order->id]);
-
-            throw new ApiException('payment_gateway_error', 422, 'Penyedia pembayaran menolak transaksi.', [
-                ['field' => 'gateway', 'reason' => 'gateway_rejected', 'message' => 'Penyedia pembayaran menolak transaksi ini.'],
-            ]);
+            $this->rejectPermanently($order);
         } catch (GatewayUnavailableException) {
             // Pesanan tetap `pending` tanpa payment_url: POST berikutnya memulihkannya (idempoten) atau kedaluwarsa.
             Log::warning('premium order: gateway unavailable', ['order_id' => $order->id]);
@@ -166,6 +161,24 @@ class PremiumOrderService
             ->update(['payment_url' => $tx->paymentUrl, 'gateway_reference' => $tx->gatewayReference]);
 
         return PremiumOrder::query()->findOrFail($order->id);
+    }
+
+    /** Penolakan permanen: pesanan `failed` (UPDATE bersyarat, C-8a) lalu 422 `payment_gateway_error`. */
+    protected function rejectPermanently(PremiumOrder $order): never
+    {
+        PremiumOrder::query()
+            ->whereKey($order->id)
+            ->where('status', PremiumOrder::STATUS_PENDING)
+            ->update([
+                'status'         => PremiumOrder::STATUS_FAILED,
+                'failure_reason' => PremiumOrder::FAILURE_GATEWAY_REJECTED,
+            ]);
+
+        Log::warning('premium order: gateway rejected transaction', ['order_id' => $order->id]);
+
+        throw new ApiException('payment_gateway_error', 422, 'Penyedia pembayaran menolak transaksi.', [
+            ['field' => 'gateway', 'reason' => 'gateway_rejected', 'message' => 'Penyedia pembayaran menolak transaksi ini.'],
+        ]);
     }
 
     // ------------------------------------------------------------------ GET /premium/orders

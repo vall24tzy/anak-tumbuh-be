@@ -53,7 +53,7 @@ Tidak ada `DELETE` paket. Webhook (`POST /webhooks/payment`) dan tabel `payment_
 | G-2 | CHECK C-8b tidak ada di errata DB. | Dipasang atas persetujuan Pemilik; errata DB perlu satu baris tambahan (v1.4). |
 | G-3 | Contract 4.3 tidak menyebut perlakuan inquiry `paid` dengan nominal berbeda pada jalur baca. | Tidak diaktifkan, dicatat `warning` (id pesanan saja). Perlu dikonfirmasi saat PAY-002 menyamakan jalur webhook. |
 | G-4 | Contract tidak memetakan `InvalidWebhookPayloadException` (payload sah tanda tangan tetapi tidak dapat diterima adapter, mis. nominal pecahan, C-4) ke status HTTP. | Hanya kelas pengecualian dan test adapter di PAY-001; pemetaan HTTP ditentukan PAY-002. |
-| G-5 | Board C-7 meminta harga minimum divalidasi saat paket dibuat; Contract 3.2 menyatakan sebaliknya. | Contract menang (minimum 1). |
+| G-5 | Board C-7 meminta harga minimum divalidasi saat paket dibuat; Contract 3.2 menyatakan sebaliknya. | Contract menang (minimum 1 saat paket dibuat). Batas minimum penyedia diperiksa saat transaksi dibuat: lihat bagian 7 (N-2). |
 | G-6 | Permintaan benar-benar serentak tidak dapat dibuktikan di dalam `RefreshDatabase`. | Indeks unik dibuktikan langsung; balapan diuji manual (lihat team log) dan masuk FEAT-TEST-001. |
 | G-7 | Paket yang dinonaktifkan setelah pesanan pending dibuat: POST ulang untuk paket itu menjawab 422 `plan_not_available` sebelum mengembalikan pesanan pending. | Mengikuti kalimat Contract 4.1 (paket nonaktif = 422). Pesanan pending lama tetap bisa dibaca dan dibayar lewat URL yang sudah ada. |
 
@@ -65,3 +65,12 @@ Diubah: `.env.example` (blok PAYMENT_*), `app/Models/AuditLog.php` (dua konstant
 ## 7. Rilis
 
 Urutan: migration lewat session pooler 5432 (`DB_DIRECT_URL`) SEBELUM deploy kode, sesudah migration `entity_*` (AUDIT-001) dan `premium_until` (PREM-001). Seeder paket dijalankan manual. Production TIDAK boleh memuat `PAYMENT_GATEWAY=fake` maupun `PAYMENT_FAKE_ENABLED` (pemeriksaan runbook FEAT-RELEASE-001). Potensi konflik merge ringan dengan PREM-002: baris `require` di `routes/api.php`, daftar alias di `bootstrap/app.php`, dan `AppServiceProvider` (selesaikan dengan mempertahankan kedua sisi).
+
+## 7. Perbaikan N-1 dan N-2 (hasil review 12 Des 2026; keputusan pemilik 10 Des 2026)
+
+**N-2 (C-7).** Batas minimum nominal diperiksa **saat transaksi dibuat**, bukan saat paket dibuat atau diubah (Contract 3.2; pembuatan dan perubahan paket tetap hanya mensyaratkan `price_idr >= 1`). `config/payment.php` mendapat `min_amount_idr` (env `PAYMENT_MIN_AMOUNT_IDR`, nilai awal **1**, sama dengan batas skema sehingga tidak membatasi apa pun). Di `PremiumOrderService::provision()`, nominal pesanan di bawah batas ditolak sebagai penolakan permanen yang sama dengan penolakan penyedia: pesanan `failed` (`gateway_rejected`), respons 422 `payment_gateway_error`, **tanpa memanggil penyedia**. Tanpa kode galat atau nilai `failure_reason` baru. Nilai batas penyedia nyata belum diverifikasi di sumber mana pun; diisi saat FEAT-PAY-004. Catatan dokumen: tabel C-7 di `docs/team-log/FEAT-DOC-003.md` menulis "saat paket dibuat atau diubah" dan bertentangan dengan Contract 3.2; implementasi mengikuti Contract 3.2 dan keputusan pemilik.
+
+**N-1.** `tests/Feature/Payment/PremiumOrderRaceAndMinimumTest.php` (9 test) mengunci: jalur ulang saat INSERT menabrak indeks unik parsial (lewat baris `pending` yang sudah lewat `expires_at`), pesanan `pending` berlaku dikembalikan tanpa INSERT, permintaan ganda berturut-turut menghasilkan satu pesanan dan satu transaksi (kedua 200), dan update `payment_url` bersyarat `status = pending` (pesanan yang berubah menjadi `paid` selagi `createTransaction` berjalan tidak ditimpa). Seluruh kode `app/` hanya berubah untuk N-2; N-1 murni test.
+
+**Batas yang disadari.** Dua permintaan yang benar-benar serentak tetap tidak dapat dibuktikan di dalam `RefreshDatabase`. Uji manual untuk FEAT-TEST-001 (Preview, akun Student, paket aktif): kirim dua `POST /api/v1/premium/orders` dengan `plan_id` yang sama bersamaan (mis. dua terminal, `curl` dijalankan hampir bersamaan); hasil yang benar: tepat satu baris `premium_orders` berstatus `pending` untuk (siswa, paket) itu, kedua respons 200 atau 201 dengan `data.id` sama, dan `FakeGateway` hanya membuat satu transaksi.
+
