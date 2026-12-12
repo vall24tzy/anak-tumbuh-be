@@ -1,6 +1,6 @@
 # DB Design v1.5 — Errata: FEAT — pembayaran premium mandiri (tiga tabel baru)
 
-Status: **DRAF FEAT-DOC-003, revisi 3** (Orang 2), 5 Des 2026, dasar revisi 2 (commit `ef4fadf`). Revisi 3 pada errata ini: penamaan keputusan **KP-1 s/d KP-8**, dan penegasan `outcome = ignored` (pesanan yang sudah `paid` menerima webhook lagi, tanpa inquiry); **tidak ada perubahan skema**. Belum diperiksa ulang Orang 1.
+Status: **DRAF FEAT-DOC-003, revisi 3** (Orang 2), 5 Des 2026, dasar revisi 2 (commit `ef4fadf`). Revisi 3 pada errata ini: penamaan keputusan **KP-1 s/d KP-8**, dan penegasan `outcome = ignored` (pesanan yang sudah `paid` menerima webhook lagi, tanpa inquiry); **tidak ada perubahan skema**. Revisi 3 diperiksa ulang oleh pembanding Claude (12 Des 2026; lihat `docs/team-log/FEAT-DOC-003.md`). Tidak ada perubahan pada errata ini.
 
 ## 1. Tabel baru
 
