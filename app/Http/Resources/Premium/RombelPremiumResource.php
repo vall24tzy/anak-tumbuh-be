@@ -19,6 +19,10 @@ class RombelPremiumResource extends JsonResource
             'grade_level'      => $this->grade_level,
             'academic_year_id' => $this->academic_year_id,
             'premium_until'    => PremiumResolver::isoFromDb($this->resource->getAttribute('premium_until')),
+            // FEAT-ADMIN-003 (DS-06): hanya untuk melihat; diisi PremiumService::rombelsOfSchool().
+            'wali_kelas'       => $this->resource->getAttribute('wali_kelas') ?? [],
+            'student_count'    => (int) $this->resource->getAttribute('student_count'),
+            'qr_pending_count' => (int) $this->resource->getAttribute('qr_pending_count'),
         ];
     }
 }
