@@ -23,6 +23,11 @@ return [
     'verify_interval_seconds' => 30,
     'gateway_timeout_seconds' => 3,
 
+    // FEAT-PAY-002 (Contract Payment 7.1): batas ukuran body webhook (byte; lebih besar = 400 bad_request, diperiksa
+    // sebelum verifikasi tanda tangan) dan throttle per IP (per menit). Nilai tetap di config, bukan env.
+    'webhook_max_body_bytes'      => 65536,
+    'webhook_throttle_per_minute' => 120,
+
     'fake' => [
         'enabled'        => filter_var(env('PAYMENT_FAKE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'webhook_secret' => env('PAYMENT_FAKE_WEBHOOK_SECRET'),
