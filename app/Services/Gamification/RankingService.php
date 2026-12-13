@@ -28,7 +28,8 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 //   active assignment di tahun aktif) + rombel_id apa pun -> 403 juga (asumsi
 //   tim: tidak ada rombel yang termasuk scope-nya untuk dicocokkan).
 // - FEAT-PREM-002 (DF-13, addendum FEAT-Premium bagian 4): untuk pemanggil STUDENT, ranking HANYA memuat siswa yang
-//   premium pada T (PremiumResolver::wherePremium); definisi rombel/angkatan, urutan, dan pagination tidak berubah;
+//   premium pada T (PremiumResolver::wherePremiumInRanking, opsi C: predikat khusus ranking tanpa subquery per
+//   kandidat; wherePremium/EXISTS BUKAN lagi dipakai ranking); definisi rombel/angkatan, urutan, dan pagination tidak berubah;
 //   meta.total menghitung baris yang tampil. Teacher tetap melihat SELURUH siswa. Student non-premium tidak sampai
 //   ke sini (middleware `premium` -> 403 premium_required).
 // - Response per baris: student_id, name, rombel, poin, level (bukan

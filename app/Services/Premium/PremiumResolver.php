@@ -34,8 +34,11 @@ use Illuminate\Support\Facades\DB;
  * Daftar (ranking, GET /students) memakai statusForStudents()/attach(): SATU query untuk banyak siswa, bukan
  * pemanggilan per baris.
  *
- * FEAT-PREM-002: wherePremium() adalah varian SQL dari aturan yang SAMA (untuk menyaring baris ranking). Keduanya
- * dikunci test kesetaraan (PremiumResolverSqlTest); mengubah aturan berarti mengubah evaluate() DAN wherePremium().
+ * FEAT-PREM-002: aturan yang SAMA punya TIGA bentuk. (1) evaluate(), varian PHP. (2) wherePremium(), varian SQL umum
+ * (EXISTS berkorelasi; tidak lagi dipakai ranking, dipertahankan sebagai padanan SQL umum dan pembanding kesetaraan).
+ * (3) wherePremiumInRanking(), varian SQL KHUSUS RANKING (opsi C) yang dipakai RankingService untuk pemanggil Student.
+ * Kesetaraan dikunci PremiumResolverSqlTest ((2) vs (1)), PremiumRankingPredicateTest dan PremiumBoundaryTest ((3), (2),
+ * (1)); mengubah aturan berarti mengubah ketiganya.
  * T dibulatkan ke detik penuh (nilai premium_until selalu detik penuh), supaya PHP dan SQL tidak berbeda hasil.
  */
 class PremiumResolver
@@ -157,6 +160,7 @@ class PremiumResolver
      * Year `is_active` di sekolah siswa aktif. "Aktif" = `> T` strict; NULL dan nilai kedaluwarsa tidak dihitung.
      * Tanpa join tambahan pada $query (EXISTS berkorelasi), jadi tidak menggandakan baris; biayanya mengikuti jumlah siswa
      * kandidat (satu angkatan), bukan ukuran tabel (lihat catatan di dalam).
+     * CATATAN: RankingService TIDAK memakai method ini sejak opsi C (lihat wherePremiumInRanking()).
      *
      * @param EloquentBuilder|QueryBuilder $query     harus sudah memuat tabel siswa (bawaan alias `students`)
      * @param string                       $studentTable nama/alias tabel siswa pada $query (hanya huruf kecil dan _)
