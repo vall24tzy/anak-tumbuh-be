@@ -52,7 +52,7 @@ Riwayat di atas tidak diubah. Detail: addendum `FEAT-ADMIN-003.md`, "Pembaruan 1
 - **Test:** `SchoolRombelCountsTest` 7 test (satu asersi diubah, satu test baru).
 
 **STATUS EKSEKUSI (perubahan ini):**
-- **Lokal (PHP 8.3.30): BELUM ADA.** Perkiraan, bukan klaim: 752 + 1 test baru = 753 passed pada suite penuh cabang ini (tanpa 8 test lingkungan yang lolos di lokal).
+- **Lokal (PHP 8.3.30), dijalankan pemilik 13 Des 2026 pada commit `410da9b`:** `SchoolRombelCountsTest` 7 passed (39 assertions); suite penuh `php artisan test` **761 passed (4795 assertions), 0 gagal**. Angka 761 = 753 yang lulus di sandbox + 8 test lingkungan (`Deploy\TrustedProxies*Test`, `Security\EnforceHttpsTest`) yang lulus di lokal. Perkiraan sebelumnya (753) keliru karena memakai baseline 752 milik ADMIN-001; baseline cabang ini 760. Hasil ini dilaporkan pemilik; tidak dijalankan ulang oleh pemeriksa.
 - **Sandbox (hanya pembanding; PHP 8.3.6, PostgreSQL 16; sandbox terbukti menjalankan test):**
   - `SchoolRombelCountsTest`: 7 passed (39 assertions) untuk perubahan 13 Des; folder `Audit` 8 passed.
   - Suite penuh per folder: 761 test, 753 passed dan 8 gagal, kedelapannya kelompok lingkungan (`Deploy\TrustedProxies*Test`, `Security\EnforceHttpsTest`) seperti pada kode asli.
