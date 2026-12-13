@@ -71,3 +71,5 @@ Komputer lokal, PHP 8.3.30, cabang `feat/pay-002` (patch `FEAT-PAY-002.patch` di
 - `php artisan test` penuh: **854 lulus, 0 gagal** (5.422 assertion), 350,48 detik (826 test lama + 28 test baru).
 
 Belum terbukti (tetap terbuka): dua webhook yang benar-benar serentak, throttle per IP di Preview (`TRUSTED_PROXIES`), dan perilaku dengan penyedia nyata (FEAT-PAY-004).
+
+**Baseline hasil ini:** `17bb077` (`feat/pay-001` sebelum N-1 dan N-2), **bukan gabungan dengan `c3b0aa9`** (PAY-001 terbaru; `c3b0aa9` belum ada di `feat/pay-002` pada `6ab900d`). Hasil ini **belum membuktikan gabungan** keduanya: angka gabungan baru dapat dipercaya setelah `feat/pay-001` terbaru digabung ke `feat/pay-002` dan suite diulang. Baris tabel dependency di atas ("FEAT-PAY-001 = `17bb077`") menggambarkan baseline hasil ini, bukan head `feat/pay-001` sekarang.
