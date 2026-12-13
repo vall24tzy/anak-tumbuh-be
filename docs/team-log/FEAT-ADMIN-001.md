@@ -35,3 +35,23 @@ Super Admin (global) pada `qr-cards` dan `regenerate`, dan `qr_regenerated_at` d
 | 6   | `qr_regenerated_at` hanya di list untuk Super Admin, tanpa N+1                    |                             |
 | 7   | Dua asersi lama yang diubah hanya sebatas mengeluarkan Super Admin                |                             |
 | 8   | Test lokal hijau                                                                  | Lulus (752 passed, 0 gagal) |
+
+## Catatan pemeriksaan pembanding (13 Des 2026)
+
+**Sifat:** pemeriksaan pembanding oleh Claude, bukan review independen. Dilakukan dengan **membaca kode dan dokumen di clone sandbox** pada `3b34392`; DS dibaca pada `docs/feat-admin` `061b7ed` (sudah memuat koreksi redaksi 404/403). **Tidak ada test yang dijalankan** pada pemeriksaan ini. Angka test di log ini tetap hasil lokal pemilik di atas. Catatan ini tidak mengubah status task dan tidak mengubah tabel review di atas.
+
+| # | Kelompok pemeriksaan | Hasil | Bukti (berkas:baris) |
+|---|---|---|---|
+| 1 | Super Admin boleh `qr-cards` (global, rombel tidak ada 404) dan regenerate; Headmaster dan Student 403 | Sesuai | `routes/v1/qr-token.php`:12 dan :19 (`role:teacher,super_admin`); `QrCardService.php`:128-133 (`Rombel::find`, 404); test `SuperAdminQrTest.php`:74 dan :144. Test 401 (tanpa token) tidak saya baca; 401 dijamin middleware `jwt` pada kedua route. |
+| 2 | Teacher tidak berubah: sekolah lain atau tidak ada 404, rombel lain di sekolah sama 403, Teacher inactive 403 | Sesuai (kode); test Teacher inactive tidak diperiksa | Cabang Teacher di `QrCardService.php` dari baris 138 tidak ada dalam diff terhadap `df5a452`. Teks DS 2.1 sudah dikoreksi di `061b7ed` (DS baris 32 dan 33). Test `SuperAdminQrTest.php`:160. |
+| 3 | Regenerate: Super Admin hanya siswa `active` (inactive atau graduated 403), siswa tidak ada 404, audit `qr_regenerate` beraktor Super Admin | Sesuai (kode); aturan belum tercermin di DS-03 dan Matrix #84 | `QrTokenService.php`:44 (404), :50-55 (403 bila bukan `active`), :68 (audit atas pemanggil); `QrCardService.php`:93; test :99, :192, :217. |
+| 4 | `qr_regenerated_at` di list hanya untuk Teacher dan Super Admin, tanpa N+1 | Sesuai | `StudentListResource.php`:23; `StudentService.php`:72 (`with qrToken` untuk Super Admin); test :236 dan :257 (jumlah query sama untuk 2 dan 6 siswa). |
+| 5 | Throttle `qr-cards` per akun; asersi test lama | Sesuai | `routes/v1/qr-token.php`:19 (urutan `jwt`, `role`, `throttle.qr-cards`); test :176. Diff dua test lama hanya mengeluarkan Super Admin dari daftar larangan; asersi Headmaster dan Student tidak berubah. |
+
+**Temuan (dicatat; tidak ada yang saya nilai menahan; keputusan tetap pada pemilik):**
+1. **H2 pada draf kasus uji FEAT-TEST-001 perlu klarifikasi.** H2 menulis rombel tahun ajaran lama menghasilkan 200 dengan `cards: []`. Kode dan test (`QrCardService.php`:125-127; `SuperAdminQrTest.php`:122) menghasilkan `meta.total` 1, sesuai addendum bagian 3 butir 3 (Super Admin tanpa batas tahun ajaran aktif). Yang benar perlu dipilih; belum ada yang diubah.
+2. **Penyimpangan dari addendum Contract kartu QR sekelas bagian 1.2 butir 2** (assignment aktif pada tahun ajaran yang `is_active`): untuk Super Admin kode tidak menegakkannya. Ini keputusan pemilik 10 Des (addendum bagian 3 butir 3) dan perlu dicatat sebagai pengecualian saat v1.4.
+3. **Aturan "regenerate Super Admin hanya siswa `active`"** ada di addendum dan di gap nomor 3 di atas, tetapi belum di DS-03 dan belum di teks Matrix #84 (yang hanya menulis "siswa tidak ada = 404").
+4. **Limiter regenerate:** `POST /qr-tokens/{id}/regenerate` tidak punya limiter, sama seperti sebelum task ini (Teacher maupun Super Admin). Limiter global regenerate dan `TRUSTED_PROXIES` (E4, DS bagian 5a) tetap terbuka dan tidak diubah task ini.
+
+**Belum terbukti oleh pemeriksaan ini:** test 401 tanpa token dan test Teacher inactive 403 (berasal dari FEAT-QR-001; tidak saya baca, jadi tidak ada bukti dari pemeriksaan ini); waktu respons rombel besar di Supabase dan limiter dengan cache `database` di Preview (FEAT-TEST-001).
