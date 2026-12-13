@@ -1,4 +1,4 @@
-# FEAT-TEST-001 — DRAF kasus uji (Orang 1, 10 Des 2026)
+# FEAT-TEST-001 — DRAF kasus uji (Orang 1, 10 Des 2026; diperbarui 12 Des 2026)
 
 **Status: DRAF, belum dijalankan.** Tidak ada hasil test di dokumen ini. FEAT-TEST-001 berstatus MENUNGGU DEPENDENCY (Board v1.9): FEAT-REVIEW-001, FE-QR-003, FE-PREM-002. Draf ini hanya persiapan; eksekusi menunggu semuanya DONE dan merge ke pilot. Hasil resmi nanti di `docs/testing/FEAT-TEST-001-result.md` dari komputer Pemilik/Orang 1, bukan sandbox.
 
@@ -21,7 +21,7 @@ Sumber: Board v1.9 baris FEAT-TEST-001 AC (1)-(4), addendum FEAT-QR-001 (bagian 
 | A5 | Rombel kosong | 200, `cards: []` |
 | A6 | Teacher rombel lain di sekolah sama | 403 `forbidden` |
 | A7 | Rombel sekolah lain / id tidak ada | 404 `not_found`, respons identik |
-| A8 | Headmaster, Super Admin, Student; tanpa token | 403 / 403 / 403 / 401 |
+| A8 | Headmaster, Student; tanpa token (Super Admin lihat bagian H, DS-03) | 403 / 403 / 401 |
 | A9 | Teacher berstatus inactive | 403 pada rombel mana pun |
 | A10 | Header respons 200 | `Cache-Control: no-store` |
 | A11 | Throttle: 6 permintaan dalam semenit, akun sama | ke-6 = 429 `rate_limit_exceeded`; akun lain tidak terpengaruh |
@@ -97,12 +97,76 @@ Endpoint: `PATCH /students/{id}/premium`, `POST /students/premium/bulk`, `PATCH 
 | G5 | Ranking dengan data besar | Probe PREM-002 belum dengan 3.000 rombel (log PREM-002); jalankan `RUN_PERF=1` di lingkungan yang setara |
 | G6 | `qr_payload` tidak muncul di log aplikasi/akses Vercel | Cek log setelah A1 |
 
-## Dikecualikan dari draf ini
+## H. Super Admin pada kartu QR (FEAT-ADMIN-001, DS-03)
 
-Pembayaran (PAY-001/002/004): task dan sandbox sendiri (FEAT-PAY-003), terkunci DF-22 dan DF-20. Catatan C-3 s/d C-8 review DOC-003 masuk AC PAY-001/002, bukan di sini.
+| # | Kasus | Hasil |
+|---|---|---|
+| H1 | Super Admin `POST /rombels/{id}/qr-cards` pada rombel sekolah mana pun | 200; hanya siswa active yang belum punya QR; `meta` sesuai |
+| H2 | Rombel tahun ajaran lama / id tidak ada | 200 dengan `cards: []` untuk rombel lama; 404 untuk id tidak ada |
+| H3 | Panggilan kedua | `cards: []`, `skipped_already_issued` naik |
+| H4 | `POST /qr-tokens/{student_id}/regenerate` oleh Super Admin, siswa active | 200; QR lama gagal login, QR baru berhasil; satu baris audit `qr_regenerate` |
+| H5 | Regenerate siswa `inactive`/`graduated` | 403; siswa tidak ada 404 |
+| H6 | `GET /students` Super Admin | memuat `qr_regenerated_at` (null untuk siswa tanpa kartu) |
+| H7 | Headmaster, Student, tanpa token | 403, 403, 401 |
+| H8 | Throttle `qr-cards` Super Admin: 6 permintaan per menit | ke-6 = 429; akun lain tidak terpengaruh |
 
-## Pembaruan 12 Des 2026
+## I. Import Student all-or-nothing (FEAT-ADMIN-002 dan ADMIN-002b; IMP-AON-01, K1, K5)
 
-- **Kasus Super Admin belum dimasukkan.** Task Board v2.0 (K4) meminta kasus Super Admin pada fitur kartu QR (hak sesuai dokumen DS, scope global, role lain 403, kartu kosong untuk siswa yang sudah punya, cetak ulang hanya per siswa). Dokumen DS dan cabang `deploy/feat-admin-001` belum dibaca saat draf ini ditulis, jadi kasusnya tidak saya karang di sini. Tambahkan setelah dokumen itu dibaca.
-- **Pembayaran tetap di luar draf ini.** FEAT-PAY-001 selesai (826 lulus lokal) dan FEAT-PAY-002/003/004 punya uji sendiri; DF-22 = Midtrans (SoT FEAT bagian 11).
-- **Peran:** semua rujukan "Orang 2" dan "Pemilik" pada draf ini dibaca sebagai pengembang backend tunggal (perubahan peran 10 Des 2026); isi draf tidak diubah.
+Dijalankan untuk Teacher DAN Super Admin.
+
+| # | Kasus | Hasil |
+|---|---|---|
+| I1 | File 100% valid | commit 200, `committed: true`, jumlah sesuai; siswa, akun, QR, assignment tersimpan |
+| I2 | Satu baris tiap jenis kesalahan (struktural, `duplicate_assignment`, `assignment_conflict`, `cross_school_nisn`, `nisn_conflicts_with_staff_username`, NISN kembar dalam file) | commit 200, `committed: false`, `successful_rows: 0`; **nol** baris di `users`, `students`, `qr_tokens`, `student_class_assignments`, audit |
+| I3 | Banyak kesalahan sekaligus | `errors[]` memuat SEMUA, berurut baris, dengan `row`, `field`, `code`, `message` |
+| I4 | Preview (ADMIN-002b) pada file I2 | `errors[]` dan `can_commit: false` dengan kode yang sama seperti commit; tidak ada data tersimpan |
+| I5 | Paritas: file yang sama di preview dan commit | himpunan kesalahan sama (kecuali balapan) |
+| I6 | Preview lolos, lalu data berubah (NISN dibuat orang lain) sebelum commit | commit menolak seluruhnya |
+| I7 | Kegagalan tak terduga di tengah commit (di PostgreSQL sungguhan, bukan `RefreshDatabase`) | rollback penuh; tidak ada data parsial |
+| I8 | Dua commit bersamaan dengan NISN sama | satu berhasil atau keduanya ditolak; tidak ada duplikat |
+| I9 | Teacher: `rombel_id` bukan rombel aktifnya / rombel tahun ajaran tidak aktif | 403 `forbidden` |
+| I10 | Super Admin: rombel tidak ada / tahun ajaran tidak aktif | 422 `validation_failed` (preview, commit, dan `POST /students`) |
+| I11 | `GET /student-imports/status/{batchId}` milik sendiri (Teacher dan Super Admin) | 200, status `done` atau `rejected` |
+| I12 | Status batch milik orang lain | 404 |
+| I13 | Headmaster dan Student pada semua endpoint import | 403 |
+| I14 | Import guru (`POST /teachers/import`) | tetap partial (regresi) |
+| I15 | `student_create`: Super Admin `POST /students` | satu baris audit; kegagalan audit tidak menggagalkan pembuatan; Teacher tidak menghasilkan audit |
+| I16 | Performa: 200 baris valid dan 200 baris dengan kesalahan di Preview/Supabase | catat angka preview dan commit; target commit <= 8 detik; bila lebih, OPEN-02 (turunkan ke 100) |
+
+## J. Daftar siswa Super Admin (FEAT-ADMIN-004, K2)
+
+| # | Kasus | Hasil |
+|---|---|---|
+| J1 | `GET /students` Super Admin tanpa filter | semua sekolah, `id` naik, paginasi benar |
+| J2 | `school_id`, `rombel_id`, `q` (nama dan NISN, huruf besar kecil, wildcard di-escape), `premium=active|inactive` | sesuai filter; kombinasi = AND; `meta.total` sesuai |
+| J3 | `premium` memakai aturan yang sama dengan `is_premium` pada 8 kombinasi (siswa/rombel/sekolah aktif atau tidak) | hasil sama dengan evaluasi premium penuh |
+| J4 | Item memuat `is_premium`, `premium_until`, `premium_sources`, `rombel` | nilai mentah dan efektif benar |
+| J5 | Headmaster, Teacher, Student dengan parameter baru | parameter diabaikan; hasil sama dengan tanpa parameter |
+| J6 | Nilai tidak valid (`q` 1 karakter, `premium=x`, id tidak ada) | 422 `validation_failed` |
+| J7 | Jumlah query | tetap saat jumlah baris naik; ukur waktu pada >= 10.000 siswa |
+
+## K. Daftar rombel Super Admin (FEAT-ADMIN-003, DS-06)
+
+| # | Kasus | Hasil |
+|---|---|---|
+| K1 | `GET /schools/{school_id}/rombels` | tiga field lama dan urutannya tetap; `wali_kelas`, `student_count`, `qr_pending_count` sesuai |
+| K2 | `qr_pending_count` | sama dengan jumlah kartu yang akan diterbitkan `POST /rombels/{id}/qr-cards` |
+| K3 | Jumlah query | tidak per baris |
+| K4 | Role selain Super Admin | 403 |
+
+## L. Pembayaran: uji manual yang diminta log PAY-001 dan PAY-002 (di Preview)
+
+| # | Kasus | Hasil |
+|---|---|---|
+| L1 | Dua `POST /premium/orders` serentak, siswa dan paket sama | satu pesanan; yang lain mengembalikan pesanan itu (200) |
+| L2 | Dua webhook `paid` serentak, payload sama (tanda tangan dari body) | satu `processed`, satu `duplicate`; `premium_until` bertambah sekali; satu baris event |
+| L3 | Throttle webhook: > 120 permintaan per menit dari satu IP | 429; IP di log bukan IP proxy (bergantung `TRUSTED_PROXIES`) |
+| L4 | Cache `FakeGateway` di Preview (cache database) | status pesanan konsisten antar permintaan |
+
+Alur sandbox end-to-end (bayar, gagal, kedaluwarsa, terlambat) tetap di FEAT-PAY-003 dengan Midtrans sandbox, bukan di dokumen ini.
+
+## Catatan pembaruan 12 Des 2026
+
+- Draf ini mencakup ADMIN-001 (H), ADMIN-002/002b (I), ADMIN-004 (J), ADMIN-003 (K), dan uji manual PAY-001/002 (L). Ketergantungan: FEAT-INTEG-001 (BE uji dan akun uji) dan FEAT-REVIEW-001.
+- Semua rujukan "Orang 2" dan "Pemilik" dibaca sebagai pengembang backend tunggal (perubahan peran 10 Des 2026); isi bagian A sampai G tidak diubah kecuali A8.
+- Draf ini belum dijalankan; hasil resmi nanti di `docs/testing/FEAT-TEST-001-result.md` dari komputer pengembang (PHP 8.3.30).
