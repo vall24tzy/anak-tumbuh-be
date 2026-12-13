@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Student;
 
+use App\Models\AcademicYear;
 use App\Models\AuditLog;
 use App\Models\QrToken;
 use App\Models\Rombel;
@@ -17,9 +18,10 @@ use Tests\TestCase;
 
 // FEAT-ADMIN-001 (SoT-Amendment-FEAT-ADMIN-DS01-DS08: DS-03, DS-04, DS-07; Matrix v5.4 DRAF #69, #70, #84).
 // Super Admin (global) ditambahkan pada POST /rombels/{rombel_id}/qr-cards dan POST /qr-tokens/{student_id}/regenerate,
-// dan melihat qr_regenerated_at pada GET /students (list saja). Keputusan pemilik: rombel tahun ajaran lama boleh
-// (poin 3); regenerate satuan oleh Super Admin hanya untuk siswa active (poin 4); throttle tetap 5/menit (poin 5);
-// Teacher tidak berubah (rombel lain di sekolah yang sama 403, sekolah lain atau tidak ada 404).
+// dan melihat qr_regenerated_at pada GET /students (list saja). Keputusan pemilik: regenerate satuan oleh Super Admin
+// hanya untuk siswa active (poin 4); throttle tetap 5/menit (poin 5); Teacher tidak berubah (rombel lain di sekolah
+// yang sama 403, sekolah lain atau tidak ada 404). Keputusan 13 Des 2026 (opsi C) menggantikan poin 3: kartu sekelas
+// hanya untuk assignment active pada Academic Year yang is_active; rombel tahun ajaran lama = 200 dengan cards: [].
 //
 // STATUS EKSEKUSI: lihat docs/team-log/FEAT-ADMIN-001.md.
 class SuperAdminQrTest extends TestCase
@@ -119,13 +121,62 @@ class SuperAdminQrTest extends TestCase
     }
 
     /** @test */
-    public function super_admin_rombel_tahun_ajaran_lama_diproses_dan_rombel_tidak_ada_404(): void
+    public function super_admin_rombel_tahun_ajaran_lama_200_kosong_tanpa_token_berubah_dan_rombel_tidak_ada_404(): void
+    {
+        $k = $this->kelas('SDN A', '1001', ['Ani'], tahunAktif: false);
+        $sa = $this->fxSuperAdmin('sa_adm');
+        $hashSebelum = QrToken::where('student_id', $k['students'][0]->id)->value('token_hash');
+
+        $this->cards($sa, $k['rombel']->id)
+            ->assertStatus(200)
+            ->assertJsonPath('data.cards', [])
+            ->assertJsonPath('meta.total', 0)
+            ->assertJsonPath('meta.skipped_already_issued', 0);
+
+        $qr = QrToken::where('student_id', $k['students'][0]->id)->first();
+        $this->assertSame($hashSebelum, $qr->token_hash);
+        $this->assertNull($qr->regenerated_at);
+        $this->assertSame(0, AuditLog::where('action', 'qr_regenerate')->count());
+
+        $this->cards($sa, 999999)->assertStatus(404)->assertJsonPath('error.code', 'not_found');
+    }
+
+    /** @test */
+    public function super_admin_siswa_dengan_assignment_aktif_di_tahun_lama_dan_baru_hanya_lewat_rombel_tahun_aktif(): void
+    {
+        $k = $this->kelas('SDN A', '1001', ['Ani']);
+        $sa = $this->fxSuperAdmin('sa_adm');
+        $siswa = $k['students'][0];
+
+        // Tahun ajaran lama (tidak aktif) dengan rombel dan assignment siswa yang MASIH 'active' (tidak ditutup saat
+        // tahun ajaran baru diaktifkan; DB Design 5.9 membolehkan active di beberapa tahun ajaran).
+        $tahunLama = AcademicYear::create([
+            'school_id' => $k['school']->id, 'name' => '2025/2026',
+            'start_date' => '2025-07-01', 'end_date' => '2026-06-30', 'is_active' => false,
+        ]);
+        $rombelLama = $this->fxRombel($k['school'], $tahunLama, 'VI-A');
+        $this->fxStudentAssignment($siswa, $rombelLama);
+
+        $this->cards($sa, $rombelLama->id)
+            ->assertStatus(200)
+            ->assertJsonPath('data.cards', [])
+            ->assertJsonPath('meta.total', 0);
+        $this->assertNull(QrToken::where('student_id', $siswa->id)->value('regenerated_at'));
+
+        $this->cards($sa, $k['rombel']->id)
+            ->assertStatus(200)
+            ->assertJsonPath('meta.total', 1)
+            ->assertJsonPath('data.cards.0.student_id', $siswa->id);
+    }
+
+    /** @test */
+    public function super_admin_sekolah_tanpa_tahun_ajaran_aktif_menghasilkan_kartu_kosong(): void
     {
         $k = $this->kelas('SDN A', '1001', ['Ani'], tahunAktif: false);
         $sa = $this->fxSuperAdmin('sa_adm');
 
-        $this->cards($sa, $k['rombel']->id)->assertStatus(200)->assertJsonPath('meta.total', 1);
-        $this->cards($sa, 999999)->assertStatus(404)->assertJsonPath('error.code', 'not_found');
+        $this->assertSame(0, AcademicYear::where('school_id', $k['school']->id)->where('is_active', true)->count());
+        $this->cards($sa, $k['rombel']->id)->assertStatus(200)->assertJsonPath('meta.total', 0);
     }
 
     /** @test */

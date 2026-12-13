@@ -27,3 +27,30 @@ Tanpa endpoint QR baru, tanpa migration, tanpa dependensi composer. Respons, thr
 
 ## 4. Test
 `tests/Feature/Student/SuperAdminQrTest.php` (12 test): hasil Super Admin sama dengan Teacher (bentuk, urutan, meta, no-store); `qr_payload` lolos login QR dan audit beraktor Super Admin; rombel tahun lama diproses dan rombel tidak ada 404; hanya siswa belum punya QR dan panggilan kedua kosong; Headmaster dan Student 403 pada kedua endpoint tanpa perubahan data; Teacher tidak berubah (403/404); throttle 5 per menit per akun (akun lain tidak terpengaruh); regenerate satuan dan token lama mati; inactive/graduated 403 dan tidak ada 404; `qr_regenerated_at` di list saja dengan format sama dengan Teacher; tanpa N+1; hanya dua route QR (tidak ada endpoint baru).
+
+## Pembaruan 13 Des 2026 (dua keputusan Pemilik)
+
+Teks di atas tidak diedit (riwayat). Untuk dua hal berikut, bagian ini yang berlaku.
+
+### A. Regenerate Super Admin hanya siswa `active` (penegasan, bukan perubahan perilaku)
+
+Aturan di bagian 3 butir 4 kini juga tertulis di SoT: `SoT-Amendment-FEAT-ADMIN-DS01-DS08.md` bagian 7 (13 Des 2026), Matrix #84 (J85), Business Rules 29 dan 36, Final Checklist, dan Changelog v5.4. Kode dan test tidak berubah untuk aturan ini.
+
+**Bahan API Contract v1.4** (bagian kartu satuan, addendum kartu QR §1.6, dan baris regenerate di §10 dan §17): `POST /qr-tokens/{student_id}/regenerate`: Teacher (siswa di own active rombel) dan Super Admin (global, **hanya siswa `active`**). Siswa `inactive` atau `graduated`: 403 `forbidden` (kode yang sudah ada); siswa tidak ada: 404 `not_found`.
+
+### B. Opsi C: tahun ajaran aktif ditegakkan untuk kartu sekelas (menggantikan bagian 3 butir 3)
+
+Bagian 3 butir 3 (Super Admin boleh memproses rombel tahun ajaran lama) **digantikan**. Syarat addendum `API-Contract-v1.3-Addendum-FEAT-QR-Cards-School` bagian 1.2 butir 2 berlaku untuk semua pemanggil: siswa diproses hanya bila assignment-nya `active` pada Academic Year yang `is_active` di sekolahnya. Alasan: aktivasi tahun ajaran baru tidak menutup assignment siswa (hanya lifecycle dan PATCH Teacher yang menutupnya), sehingga rombel tahun lama masih bisa berisi assignment `active`; tanpa syarat ini Super Admin dapat menerbitkan kartu bernama kelas lama untuk siswa yang sudah pindah, dan token mentah tidak bisa diambil ulang.
+
+| Kondisi | Perilaku |
+|---|---|
+| Teacher (rombel aktifnya) | Tidak berubah. |
+| Super Admin, rombel tahun ajaran aktif | Tidak berubah. |
+| Super Admin, rombel tahun ajaran lama (atau sekolah tanpa tahun ajaran aktif) | 200, `cards: []`, `meta.total` 0, `meta.skipped_already_issued` 0; tidak ada token berubah, tidak ada audit. |
+| Super Admin, rombel tidak ada | 404 `not_found` (tidak berubah). |
+| Siswa dengan assignment `active` di rombel tahun lama dan di rombel tahun aktif | Hanya lewat rombel tahun aktif. |
+
+- **Kode:** `QrCardService::issueForRombel()`: kueri siswa menambah `whereIn('academic_year_id', <Academic Year is_active sekolah rombel>)` pada assignment; `resolveRombel()` hanya komentar. Tanpa kode galat baru, tanpa perubahan bentuk respons, tanpa migration.
+- **Test:** `SuperAdminQrTest` (14 test): test rombel tahun lama diubah dari "diproses" menjadi `cards: []` tanpa token berubah; tambahan test siswa dengan assignment aktif di dua tahun ajaran dan test sekolah tanpa tahun ajaran aktif.
+- **Dampak FE:** bentuk respons sama. Perubahan hanya pada isi: rombel tahun lama kini `cards: []`; FE Super Admin sebaiknya menonaktifkan tombol cetak bila `qr_pending_count` (ADMIN-003) 0. Tugas FE di Board belum saya baca.
+- **Draf kasus uji FEAT-TEST-001 H2** (rombel lama = `cards: []`) kini sesuai; tidak ada perubahan di draf itu.

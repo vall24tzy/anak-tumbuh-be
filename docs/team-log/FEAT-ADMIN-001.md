@@ -55,3 +55,19 @@ Super Admin (global) pada `qr-cards` dan `regenerate`, dan `qr_regenerated_at` d
 4. **Limiter regenerate:** `POST /qr-tokens/{id}/regenerate` tidak punya limiter, sama seperti sebelum task ini (Teacher maupun Super Admin). Limiter global regenerate dan `TRUSTED_PROXIES` (E4, DS bagian 5a) tetap terbuka dan tidak diubah task ini.
 
 **Belum terbukti oleh pemeriksaan ini:** test 401 tanpa token dan test Teacher inactive 403 (berasal dari FEAT-QR-001; tidak saya baca, jadi tidak ada bukti dari pemeriksaan ini); waktu respons rombel besar di Supabase dan limiter dengan cache `database` di Preview (FEAT-TEST-001).
+
+## Perubahan 13 Des 2026 (dua keputusan Pemilik; belum di-commit)
+
+Riwayat di atas tidak diubah. Detail: addendum `FEAT-ADMIN-001.md`, "Pembaruan 13 Des 2026".
+
+1. **Regenerate Super Admin hanya siswa `active`:** hanya penegasan dokumen (DS bagian 7, Matrix #84, BR 29 dan 36, Final Checklist, Changelog). Kode dan test tidak berubah.
+2. **Opsi C (tahun ajaran aktif):** `QrCardService::issueForRombel()` hanya memproses assignment `active` pada Academic Year yang `is_active`; rombel tahun lama = 200 `cards: []`. Menggantikan gap nomor 3 dan catatan 13 Des nomor 1 dan 2 di atas (H2 kini sesuai).
+
+**STATUS EKSEKUSI (perubahan ini):**
+- **Lokal (PHP 8.3.30): BELUM ADA.** Hasil lokal diisi pemilik setelah menjalankan `php artisan test`. Perkiraan, bukan klaim: 752 + 2 test baru = 754 passed.
+- **Sandbox (hanya pembanding; PHP 8.3.6, PostgreSQL 16; sandbox terbukti menjalankan test pada commit dasar `8feb01e`: 12 passed pada `SuperAdminQrTest` sebelum perubahan):**
+  - `SuperAdminQrTest`: 14 passed (103 assertions).
+  - Suite penuh dibagi per folder (satu kali jalan lengkap): 754 test, 746 passed dan 8 gagal; delapan itu kelompok lingkungan `Deploy\TrustedProxies*Test` dan `Security\EnforceHttpsTest`, kelompok yang sama yang gagal di sandbox pada kode asli.
+  - Uji mutasi: perubahan kode dicabut, tiga test baru gagal (3 failed, 11 passed); dikembalikan, 14 passed.
+- **Belum terbukti:** hasil lokal; waktu respons rombel besar di Supabase; limiter di Preview (tetap FEAT-TEST-001).
+- Tabel review silang tidak diisi (pemeriksa belum ada). Task tidak dinyatakan DONE oleh catatan ini.
