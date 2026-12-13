@@ -1,6 +1,6 @@
 # FEAT-PREM-002 — Log
 
-**Status:** **putaran 6 selesai diukur dan dijalankan di lokal Pemilik (PostgreSQL 17.12): opsi C memenuhi aturan penentu pada ketiga tingkat** (lihat bagian "Putaran 6, hasil"). Test: filter `Premium` 76 passed + 1 dilewati (probe), 0 gagal; suite penuh 779 passed + 1 dilewati, 0 gagal; **pembaruan 13 Des 2026 setelah `PremiumBoundaryTest` ditambahkan: filter `Premium` 80 passed + 1 dilewati, suite penuh 783 passed + 1 dilewati, 0 gagal** (lokal Pemilik). **Keputusan Pemilik (11 Des 2026): opsi C dipertahankan.** PREM-002 **belum dinyatakan selesai**: masih ada review dan pengujian lanjutan (FEAT-REVIEW-001; FEAT-TEST-001 di Preview). Review silang Orang 1 atas kode: OK untuk varian EXISTS (riwayat); untuk opsi C lihat tabel review di bagian "Putaran 6, hasil". **Jangan di-merge**: urutan merge yang disepakati FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, baru FEAT-PREM-002; merge juga menunggu tanda tangan SoT-Amendment-FEAT bagian 5 sampai 9.
+**Status: DONE (13 Des 2026, pemeriksaan akhir pada `28c9516`; rincian di bagian "Pemeriksaan akhir dan keputusan DONE"). Merge BELUM dilakukan.** **Putaran 6 selesai diukur dan dijalankan di lokal Pemilik (PostgreSQL 17.12): opsi C memenuhi aturan penentu pada ketiga tingkat** (lihat bagian "Putaran 6, hasil"). Test: filter `Premium` 76 passed + 1 dilewati (probe), 0 gagal; suite penuh 779 passed + 1 dilewati, 0 gagal; **pembaruan 13 Des 2026 setelah `PremiumBoundaryTest` ditambahkan: filter `Premium` 80 passed + 1 dilewati, suite penuh 783 passed + 1 dilewati, 0 gagal** (lokal Pemilik); **hasil lokal pada `28c9516` (PHP 8.3.30): filter `Premium` 87 passed + 1 dilewati, suite penuh 790 passed + 1 dilewati, 0 gagal, 5.090 assertion**. **Keputusan Pemilik (11 Des 2026): opsi C dipertahankan.** Uji di Preview (ranking dengan data besar, latensi Supabase) tetap dikerjakan di FEAT-TEST-001, dan review pra-merge seluruh cabang di FEAT-REVIEW-001; keduanya bergantung pada PREM-002 DONE, bukan sebaliknya. Review silang Orang 1 atas kode: OK untuk varian EXISTS (riwayat); untuk opsi C lihat tabel review di bagian "Putaran 6, hasil". **Jangan di-merge**: urutan merge yang disepakati FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, baru FEAT-PREM-002; SoT-Amendment-FEAT sudah ditandatangani Pemilik 10 Des 2026 (README Task Board); merge menunggu FEAT-INTEG-001 dan persyaratan formal K2.
 **PIC:** Orang 2 · **Reviewer:** Orang 1 · **Cabang:** `feat/prem-002` (dari `feat/prem-001`; PREM-001 belum di-merge, jadi rebase mengikuti urutan merge) · **Dasar:** `SoT-Amendment-FEAT-DF01-DF22.md` (DF-10 s/d DF-15), `API-Contract-v1.3-Addendum-FEAT-Premium.md` bagian 4 dan 6, Matrix v5.4 #75, #76, #77
 
 ## Ringkasan
@@ -329,7 +329,7 @@ Median per putaran (ms). Kolom: SQL tanpa saringan / SQL C / SQL EXISTS / SQL su
 
 #### Tindak lanjut 13 Des 2026 (basis `082c043`)
 
-**STATUS EKSEKUSI:** dijalankan di sandbox (PHP 8.3.6, PostgreSQL 16) hanya sebagai pembanding; hasil lokal (PHP 8.3.30) untuk tindak lanjut ini belum ada. Tidak ada perubahan kode aplikasi, migrasi, atau aturan bisnis; hanya test dan dokumen.
+**STATUS EKSEKUSI:** dijalankan di sandbox (PHP 8.3.6, PostgreSQL 16) hanya sebagai pembanding; hasil lokal Pemilik (PHP 8.3.30, dilaporkan 13 Des 2026, pada `28c9516` yang memuat tindak lanjut ini): filter `Premium` 87 lulus + 1 dilewati; suite penuh 790 lulus + 1 dilewati, 0 gagal, 5.090 assertion; angka ini dilaporkan Pemilik dan tidak dijalankan Claude. Tidak ada perubahan kode aplikasi, migrasi, atau aturan bisnis; hanya test dan dokumen.
 
 **1. Jumlah query ranking Student (`RankingQueryCountTest`, 3 test).** Bandingkan jumlah query pada 2 dan 22 siswa tambahan untuk `GET /rankings/rombel` dan `/angkatan`, pada premium tingkat siswa, rombel, dan sekolah; yang dikunci adalah kesamaan jumlah (bukan angka mutlak), dan jumlah baris yang tampil harus bertambah. Satu request pembuka tidak dihitung: request pertama di satu proses test memakai satu query `users` lebih sedikit (pemanasan autentikasi), itulah sumber selisih 10 dan 11 pada pengukuran sementara sebelumnya. Sesudah itu 11 query konstan: dua `users`, pemeriksaan profil siswa, profil siswa, status premium (middleware), tahun ajaran aktif, assignment, rombel, hitung total, halaman, level. Uji mutasi sementara: menambah satu query per baris di `RankingService` membuat ketiga test gagal.
 
@@ -341,6 +341,34 @@ Median per putaran (ms). Kolom: SQL tanpa saringan / SQL C / SQL EXISTS / SQL su
 - Syarat pengaman klausa kelas (`status = 'active'`, `academic_year_id` = tahun aktif, `school_id` = sekolah pemanggil) dikunci langsung pada predikat. Sebelumnya mutasi yang menghapus ketiganya lolos; kini masing-masing membuat test gagal.
 
 **Keputusan teknis (mohon dikonfirmasi):** tidak ada perubahan kode: perilaku sudah aman (tidak ada kebocoran) dan konsisten dengan aturan. Mengikat `students.school_id` ke sekolah rombel di database akan butuh migrasi dan di luar PREM-002; bila diinginkan, jadikan keputusan terpisah (tidak ada di SoT yang dibaca). DF-08 sampai DF-15 dan addendum Premium tidak ada di repo cabang ini; rujukan aturan di atas memakai docblock `PremiumResolver` yang mengutipnya.
+
+#### Pemeriksaan akhir dan keputusan DONE (13 Des 2026, `28c9516`)
+
+**Dasar pemeriksaan:** kode, test, dan log pada `28c9516` (dibaca; `git diff 082c043 28c9516` pada `app/`, `database/`, `routes/`, `bootstrap/`, `config/` kosong, jadi kode aplikasi identik dengan `082c043`), Task Board v2.0 rev. 6 (baris PREM-002), Authorization Matrix v5.4 DRAF #39, #75, #76, #77 (tidak ada konflik dengan implementasi), dan hasil lokal Pemilik yang dilaporkan (PHP 8.3.30). **Keputusan: layak DONE.** Seluruh bukti pengujian lokal untuk `28c9516` tersedia (butir (8)).
+
+| AC Board | Bukti | Hasil |
+|---|---|---|
+| (1) Student non-premium: `gamification/me` dan ranking 403 `premium_required` | `PremiumGatingTest` (`gamification_me_student_non_premium_403_...`, `rankings_student_non_premium_403_premium_required_sebelum_validasi_lain`) | Sesuai |
+| (2) Ranking Student premium hanya siswa premium; Teacher tidak berubah | `PremiumGatingTest` (ranking rombel, angkatan, Teacher, HM/SA 403, paginasi), `PremiumRankingPredicateTest` (ranking Student = Teacher disaring aturan PHP) | Sesuai |
+| (3) Dashboard non-premium: `poin` dan `gamification_level` null | `PremiumGatingTest::dashboard_student_non_premium_...` | Sesuai |
+| (3b) `GET /students` dan `/{id}` sendiri: `poin` null, penyamaran di satu tempat | `PremiumGatingTest::get_students_list_dan_detail_...`; inventaris di log | Sesuai |
+| (4) Isi kebiasaan, riwayat, panduan tetap 200; `poin_awarded` tampil; poin tetap bertambah | `PremiumGatingTest::isi_kebiasaan_riwayat_dan_panduan_...` | Sesuai |
+| (5) Tabel pemeriksaan per endpoint | bagian "Inventaris" di log | Sesuai |
+| (6) Status dari database pada tiap request | `EnsurePremium` memakai `PremiumResolver`; `PremiumGatingTest::perubahan_premium_berlaku_pada_request_berikutnya_...` | Sesuai |
+| (7) Performa ranking angkatan diukur | Putaran 6: C\* di bawah +10 ms, H\* di bawah +20 ms, S\* di bawah 50 ms pada tiga tingkat; keputusan Pemilik 11 Des 2026 (opsi C). Jumlah query ranking dikunci `RankingQueryCountTest` | Sesuai (lokal); Preview di FEAT-TEST-001 |
+| (8) Suite penuh hijau; perapian komentar dan dokumen | Lokal Pemilik pada `28c9516` (PHP 8.3.30): filter `Premium` 87 lulus + 1 dilewati, suite penuh 790 lulus + 1 dilewati, 0 gagal, 5.090 assertion; sebelumnya pada `082c043`: 80 + 1 dilewati dan 783 + 1 dilewati, 0 gagal (selisih +7 = tujuh test baru). Komentar `RankingService` dan docblock `PremiumResolver` sudah menyebut `wherePremiumInRanking` | Sesuai |
+| Butir "Menunggu" Board: dua test batas (rombel == T, sekolah T - 1 hari) | `PremiumBoundaryTest` (4 test) | Selesai |
+| Pemeriksaan pembanding opsi C | Tabel review 13 Des 2026 di atas: tidak ada butir "Tidak sesuai" | Selesai |
+| Tambahan: kunci jumlah query dan perbedaan `students.school_id` | `RankingQueryCountTest` (3), `PremiumRankingSchoolMismatchTest` (4) | Selesai (hasil lokal: butir (8)) |
+
+**Catatan tentang syarat lama "belum DONE sampai review opsi C (FEAT-REVIEW-001) dan uji Preview (FEAT-TEST-001)":** syarat itu melingkar, karena FEAT-REVIEW-001 bergantung pada FEAT-PREM-002 dan FEAT-TEST-001 bergantung pada FEAT-REVIEW-001. Preseden Board: FEAT-PREM-001, FEAT-QR-001, dan lainnya DONE dengan kode, test, dan review silang, sedangkan uji Preview dikerjakan di FEAT-TEST-001. Review opsi C dipenuhi pemeriksaan pembanding di atas; uji Preview tetap di FEAT-TEST-001 (draf kasus D, E, G3, G5).
+
+**Sisa dan catatan (tidak menahan DONE):**
+
+1. **Hasil lokal 7 test baru di `28c9516` (`RankingQueryCountTest` 3, `PremiumRankingSchoolMismatchTest` 4): SELESAI.** Tercakup dalam hasil lokal Pemilik pada `28c9516`: filter `Premium` 87 lulus + 1 dilewati (80 + 7) dan suite penuh 790 lulus + 1 dilewati (783 + 7), 0 gagal, 5.090 assertion (butir (8)). Bukan lagi sisa; suite penuh gabungan di FEAT-INTEG-001 tetap dijalankan seperti biasa.
+2. **Komentar header test lama** ("STATUS EKSEKUSI: ditulis tanpa menjalankan PHP") pada tujuh berkas test Premium sudah usang karena test itu sudah dijalankan di lokal. Hanya komentar; tidak diubah (tidak menahan DONE). Catatan status resmi adalah log ini.
+3. **Integritas `students.school_id`:** tidak ada constraint database yang mengikatnya ke sekolah rombel (hanya service). Perilaku ranking aman dan terkunci test; penutupan di database butuh migrasi dan keputusan terpisah di luar PREM-002.
+4. **Merge:** belum; urutan merge FEAT-AUDIT-001, FEAT-SCHOOL-001, FEAT-QR-001, FEAT-PREM-001, lalu FEAT-PREM-002, lewat FEAT-INTEG-001.
 
 ## Keputusan teknis yang saya ambil (mohon dikonfirmasi reviewer)
 
