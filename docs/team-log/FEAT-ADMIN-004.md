@@ -1,6 +1,6 @@
 # FEAT-ADMIN-004 — Log
 
-**Status:** kode, test, dan hasil test lokal selesai; **belum DONE** (menunggu review & tindak lanjut 3 temuan lintas-fitur di FEAT-INTEG-001). **PIC:** pengembang backend tunggal · **Tanggal:** 13 Des 2026 · **Cabang:** `deploy/feat-admin-004`. **Dependensi:** FEAT-PREM-001, FEAT-ADMIN-001, keputusan K2.
+**Status:** kode, test, hasil lokal, dan pemeriksaan pembanding selesai, sudah di-push (`28f2b87`); **belum DONE** karena AC (6) belum penuh: 3 test lama gagal (FEAT-INTEG-001) dan Tugas FE belum diperbarui. **PIC:** pengembang backend tunggal · **Tanggal:** 13 Des 2026 · **Cabang:** `deploy/feat-admin-004`. **Dependensi:** FEAT-PREM-001, FEAT-ADMIN-001, keputusan K2.
 
 ## Dikerjakan
 
@@ -41,13 +41,22 @@ Pembanding sandbox saja (PHP 8.3.6, PostgreSQL 16):
 
 ## Tabel review (pemeriksaan pembanding oleh Claude; bukan review independen)
 
-| #   | Pemeriksaan                                                           | Hasil |
-| --- | --------------------------------------------------------------------- | ----- |
-| 1   | Berkas DILARANG tidak disentuh; tanpa migration, endpoint, dependensi |       |
-| 2   | `PremiumResolver` hanya ditambah metode                               |       |
-| 3   | Kesetaraan filter premium dengan `evaluate()`                         |       |
-| 4   | Role lain tidak berubah                                               |       |
-| 5   | Jumlah query tetap                                                    |       |
-| 6   | Wildcard `q` di-escape                                                |       |
-| 7   | Satu asersi lama yang diubah hanya untuk Super Admin                  |       |
-| 8   | Test lokal hijau                                                      |       |
+Diperiksa 13 Des 2026 terhadap commit `28f2b87` (basis `fc07b28` = `b4ac975` + `a877add`). Pemeriksa sama dengan penulis kode.
+
+| # | Pemeriksaan | Hasil |
+| --- | --- | --- |
+| 1 | Berkas DILARANG tidak disentuh; tanpa migration, endpoint, dependensi | Lulus. `fc07b28..28f2b87` = 11 berkas; tidak ada migration, route, composer, import, ranking, payment, atau QR. `store()` dan `createScope()` tidak berubah. |
+| 2 | `PremiumResolver` hanya ditambah metode | Lulus. +35 baris, 0 dihapus. |
+| 3 | Kesetaraan filter premium dengan `evaluate()` | Lulus. `PremiumListFilterEquivalenceTest` (lokal); uji mutasi di sandbox. |
+| 4 | Role lain tidak berubah | Lulus. `role_lain_parameter_diabaikan_dan_hasil_tidak_berubah` (lokal). |
+| 5 | Jumlah query tetap | Lulus. `jumlah_query_tetap_saat_jumlah_baris_naik` (lokal). |
+| 6 | Wildcard `q` di-escape | Lulus. `filter_q_membaca_wildcard_secara_harfiah` (lokal). |
+| 7 | Satu asersi lama yang diubah hanya untuk Super Admin | Lulus. Asersi role lain sama, dipindah ke cabang `else`. |
+| 8 | Test lokal hijau | **Belum penuh.** 824 lulus, 3 gagal (bawaan gabungan, lihat Temuan), 1 dilewati. |
+
+## Sisa sebelum DONE
+
+1. Tiga test pada Temuan diperbaiki di FEAT-INTEG-001, lalu suite penuh diulang.
+2. Tugas FE (FE-ADMIN-001, FE-PREM-005) diperbarui: parameter baru, `premium_sources`, `rombel`.
+
+Catatan: median `q` NISN lokal 79,7 ms (p95 97,7 ms), di bawah ambang median 100 ms; indeks trigram belum diperlukan.
