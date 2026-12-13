@@ -17,9 +17,11 @@ class SchoolResource extends JsonResource
             'logo'           => $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null,
             'teachers_count' => $this->whenCounted('teachers'),
             'students_count' => $this->whenCounted('students'),
+            // FEAT-SCHOOL-001: kecamatan dan kabupaten (null bila belum diisi).
+            'kecamatan'      => $this->kecamatan,
+            'kabupaten'      => $this->kabupaten,
             // FEAT-PREM-001 (addendum Premium bagian 2): nilai MENTAH tingkat sekolah, ISO 8601 UTC atau null.
-            // Urutan akhir yang ditetapkan: kecamatan, kabupaten, premium_until (kecamatan dan kabupaten
-            // ditambahkan FEAT-SCHOOL-001; saat digabung, taruh keduanya SEBELUM premium_until).
+            // Urutan akhir yang ditetapkan: kecamatan, kabupaten, premium_until.
             'premium_until'  => PremiumResolver::isoFromDb($this->resource->getAttribute('premium_until')),
         ];
     }

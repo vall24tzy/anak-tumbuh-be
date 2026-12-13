@@ -231,16 +231,16 @@ class StudentListQrRegeneratedAtTest extends TestCase
     }
 
     /** @test */
-    public function headmaster_super_admin_dan_student_tidak_melihat_field(): void
+    public function headmaster_dan_student_tidak_melihat_field(): void
     {
         [$school, $year, $rombel, $teacherUser] = $this->setUpSchoolWithTeacher('SD A', '1001');
         $student = $this->createStudentInRombel($school, $rombel, $year);
         $this->asUser($teacherUser)->postJson("/api/v1/qr-tokens/{$student->id}/regenerate")->assertStatus(200);
 
         $headmaster = $this->createHeadmaster($school, '2001');
-        $superAdmin = User::create(['role' => 'super_admin', 'username' => 'sa-integ-qr', 'password' => 'secret']);
+        // FEAT-ADMIN-001 (DS-07): Super Admin kini melihat field ini di list; diuji di SuperAdminQrTest.
 
-        foreach ([$headmaster, $superAdmin, $student->user] as $user) {
+        foreach ([$headmaster, $student->user] as $user) {
             $response = $this->asUser($user)->getJson('/api/v1/students');
 
             $response->assertStatus(200);
