@@ -22,3 +22,24 @@ Tiga field baru pada item `GET /schools/{school_id}/rombels` (Super Admin, hanya
 | 5 | Hanya baca, tanpa audit; Headmaster, Teacher, Student tetap 403; Matrix #16 tidak berubah | |
 | 6 | Satu asersi lama yang diubah hanya menambah tiga kunci | |
 | 7 | Test lokal hijau | |
+
+## Catatan pemeriksaan pembanding (13 Des 2026)
+
+**Sifat:** pemeriksaan pembanding oleh Claude, bukan review independen. Dilakukan dengan **membaca kode dan dokumen di clone sandbox** pada `ba8ce74`; DS dibaca pada `docs/feat-admin` `061b7ed`. **Tidak ada test yang dijalankan** pada pemeriksaan ini. Task ini tetap BELUM DONE (hasil test lokal belum ada). Catatan ini tidak mengubah status dan tidak mengubah tabel review di atas.
+
+| # | Pemeriksaan | Hasil | Bukti (berkas:baris) |
+|---|---|---|---|
+| 1 | Hanya Super Admin; role lain 403 | Sesuai | `routes/v1/premium.php`:10 (`jwt`, `role:super_admin`) dan :15; test `SchoolRombelCountsTest.php`:192. |
+| 2 | Lima field lama dan urutannya tetap, tiga field baru di akhir | Sesuai | `RombelPremiumResource.php`:17-25; test :72; satu asersi lama di `PremiumEndpointsTest` hanya menambah tiga kunci. |
+| 3 | `wali_kelas` dan `student_count` | Sesuai | `PremiumService.php`:259 (`tca.is_active`, urut nama lalu id), :250 (`sca.status = active`), :266; test :86 dan :110. |
+| 4 | `qr_pending_count` | Sesuai untuk definisi yang ditulis; **belum dinyatakan sepenuhnya sesuai** (lihat temuan 1) | `PremiumService.php`:248 (`LEFT JOIN qr_tokens`) dan :252 (`s.status = active` dan `regenerated_at IS NULL`). Syarat siswa sama dengan `QrCardService.php`:52-55, :64, :75. |
+| 5 | Jumlah query tidak per baris | Sesuai (dibaca, tidak dijalankan) | Dua query agregat per halaman (`PremiumService.php`:248-252 dan :257-263) di luar paginasi; test :130. |
+| 6 | Hanya baca, tanpa audit | Sesuai (dibaca) | Test :192. |
+
+**Temuan (dicatat; keputusan tetap pada pemilik):**
+1. **Filter tahun ajaran aktif tidak diterapkan pada kedua perhitungan.** Addendum Contract kartu QR sekelas bagian 1.2 butir 2 mensyaratkan assignment aktif pada tahun ajaran yang `is_active` di sekolahnya. Baik `qr_pending_count` (`PremiumService.php`:248-252) maupun penerbitan kartu (`QrCardService.php`:52-55) tidak memeriksa `academic_years.is_active`. Untuk rombel tahun aktif (bawaan) dan untuk Teacher hasilnya sama; untuk rombel tahun lama (`?academic_year_id=` tahun lama) keduanya tetap menghitung dan menerbitkan. Keduanya konsisten satu sama lain, tetapi menyimpang dari butir 2 itu. Kesesuaian task ini belum dinyatakan penuh sebelum hal ini diputuskan (lihat temuan nomor 2 di catatan 13 Des pada log FEAT-ADMIN-001).
+2. **Tidak ada bukti permanen test paritas** `qr_pending_count` dengan jumlah kartu `qr-cards`. Daftar test di `SchoolRombelCountsTest.php` tidak memuatnya; satu-satunya bukti adalah merge percobaan sementara (tercatat di bagian STATUS EKSEKUSI di atas), tidak di-commit.
+3. **DS-06 menyebut "tiga field lama"**, sedangkan implementasi mempertahankan **lima** field lama (`id`, `name`, `grade_level`, `academic_year_id`, `premium_until`). Sudah dicatat di addendum bagian 4 butir 1; teks DS tidak diubah.
+4. **Hasil test lokal belum ada** untuk task ini; angka di log hanya dari sandbox.
+
+**Belum terbukti oleh pemeriksaan ini:** semua test; waktu respons dengan banyak rombel dan siswa di Supabase.
