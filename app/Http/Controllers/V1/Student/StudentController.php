@@ -5,7 +5,7 @@ namespace App\Http\Controllers\V1\Student;
 use App\Http\Requests\User\ResetPasswordRequest;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\CreateStudentRequest;
-use App\Http\Requests\Student\PaginatedListRequest;
+use App\Http\Requests\Student\ListStudentsRequest;
 use App\Http\Requests\Student\UpdateStudentRequest;
 use App\Http\Resources\Student\StudentListResource;
 use App\Http\Resources\Student\StudentResource;
@@ -22,7 +22,7 @@ class StudentController extends Controller
 
     public function __construct(protected StudentService $service) {}
 
-    public function index(PaginatedListRequest $request)
+    public function index(ListStudentsRequest $request)
     {
         $paginator = $this->service->index($request->validated());
 
