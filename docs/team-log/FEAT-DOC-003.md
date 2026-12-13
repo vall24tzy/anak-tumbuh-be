@@ -140,3 +140,14 @@ Body `POST /premium/orders` menolak field selain `plan_id` (422 `field_not_accep
 1. Orang 1 memeriksa ulang revisi 3 (T-2b, N-1, N-2, C-1, C-2, C-9, penamaan KP); Claude peninjau memeriksa konsistensi (daftar di atas) dan memperbarui Task Board (v2.0).
 2. Pemilik menandatangani keputusan: KP-1 s/d KP-8 dan butir tambahan (bagian 9 SoT-Amendment), bersama bagian 5 sampai 8 yang sudah ada.
 3. Setelah DONE: FEAT-PAY-001 (Orang 2), lalu FEAT-PAY-002 (Orang 1); C-3 s/d C-8 masuk AC keduanya. FEAT-PAY-004 tetap menunggu DF-22.
+
+## Spot-check tambahan (pembanding Claude, 13 Des 2026; bukan pemeriksaan penuh yang baru)
+
+**Pemeriksaan penuh revisi 3 dilewati:** commit `d414ece` sudah ditulis oleh akun pembanding dan memuat bagian "Pemeriksaan ulang revisi 3 (pembanding Claude, 12 Des 2026)" di atas. Catatan ini hanya spot-check atas `d414ece`, dengan **membaca dokumen di clone sandbox**; tidak ada test atau kode yang dijalankan. Status task tidak diubah.
+
+- **`fake_disabled`:** konsisten pada Contract Payment (bagian 10 butir (1) dan (2), baris 253; test bagian 13, baris 315) dan SoT-Amendment bagian 9 (baris 155). Semua kemunculan "401" di Contract Payment saya telusuri: tidak ada yang menyatakan rahasia kosong = 401; baris 253 justru menulis "bukan 401". Sisa penyebutan 401 hanya untuk tanda tangan salah atau hilang saat `fake` dilayani penuh, untuk kode webhook umum, dan untuk klasifikasi respons penyedia.
+- **T-2b, N-1, C-1, C-2, C-9:** ada di teks Contract (hitungan kata kunci: N-1 3, C-1 3, C-2 2, C-9 1, T-2b 4). Label **N-2** tidak muncul di Contract, tetapi isinya (klasifikasi penolakan permanen dan sementara) ada di bagian 11 dan bagian 4.1/9 menurut log ini; tidak saya cocokkan baris demi baris.
+- **Matrix #78 sampai #82** (berkas v5.4 DRAF_2 yang diunggah, di luar repo): tidak menyebut `fake`, 401, atau 503; tidak ada pertentangan dengan Contract. Errata DB Payment tidak membahas `fake` dan tidak perlu.
+- **Tidak ditemukan pertentangan baru.** Tidak ada yang diubah. Penandaan DONE tetap di pemilik.
+
+**Belum terbukti oleh spot-check ini:** isi test FEAT-PAY-001 dan PAY-002 yang menegakkan 503 `fake_disabled` di kode (dokumen saja yang diperiksa).
