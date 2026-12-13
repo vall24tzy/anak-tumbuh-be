@@ -120,7 +120,7 @@ class StudentImportTest extends TestCase
         ]);
 
         $response = $this->withHeaders($this->authHeader($this->teacherUser))
-            ->post('/api/v1/student-imports/preview', ['file' => $file]);
+            ->post('/api/v1/student-imports/preview', ['file' => $file, 'rombel_id' => $this->rombel->id]);
 
         $response->assertStatus(200);
         $this->assertSame(2, $response->json('data.valid_count'));

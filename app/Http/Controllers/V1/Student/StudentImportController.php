@@ -29,7 +29,7 @@ class StudentImportController extends Controller
 
     public function preview(StudentImportPreviewRequest $request)
     {
-        $result = $this->service->preview($request->file('file'));
+        $result = $this->service->preview($request->file('file'), (int) $request->input('rombel_id'));
 
         return $this->successResponse($result);
     }

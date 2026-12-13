@@ -211,7 +211,7 @@ class SuperAdminStudentCreateImportTest extends TestCase
     public function super_admin_import_semua_valid_committed_audit_per_siswa_dan_status_terbaca_pemilik(): void
     {
         $this->withHeaders($this->h($this->sa))->get('/api/v1/student-imports/template')->assertStatus(200);
-        $this->withHeaders($this->h($this->sa))->post('/api/v1/student-imports/preview', ['file' => $this->xlsx([['Ani', '0051110001', 'perempuan']])])
+        $this->withHeaders($this->h($this->sa))->post('/api/v1/student-imports/preview', ['file' => $this->xlsx([['Ani', '0051110001', 'perempuan']]), 'rombel_id' => $this->rombelB->id])
             ->assertStatus(200);
 
         $res = $this->commit($this->sa, $this->rombelB->id, [

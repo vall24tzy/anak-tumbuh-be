@@ -3,6 +3,9 @@
 namespace App\Services\Student;
 
 use App\Exceptions\ApiException;
+use App\Models\Student;
+use App\Models\StudentClassAssignment;
+use App\Models\User;
 use App\Services\Import\ImportService;
 use App\Services\School\TeacherScopeService;
 use App\Services\User\AuditLogService;
@@ -100,23 +103,12 @@ class StudentImportService
      * Dipanggil ulang di commit() (bukan cuma di controller preview) supaya
      * revalidasi server-side tidak bergantung pada urutan panggilan caller.
      */
-    public function assertOwnActiveRombel(int $rombelId): void
+    public function assertOwnActiveRombel(int $rombelId): object
     {
-        $user = $this->currentUser();
-
-        // FEAT-ADMIN-002 (DS-02): Super Admin global; rombel harus ada dan berada pada Academic Year aktif
-        // sekolahnya (aturan yang sama dengan POST /students, satu sumber di StudentService::createScope()).
-        if ($user->role === 'super_admin') {
-            $this->studentService->createScope($user, $rombelId);
-
-            return;
-        }
-
-        $assignment = $this->teacherScope->activeAssignment($user);
-
-        if (!$assignment || $assignment->rombel_id !== $rombelId) {
-            throw new HttpException(403, 'rombel_id bukan own active rombel Anda');
-        }
+        // K1 (FEAT-ADMIN-002b): satu aturan scope untuk POST /students, preview, dan commit: StudentService::createScope().
+        // Teacher: rombel di luar kewenangan atau bukan aktif = 403. Super Admin: rombel tidak ada atau tahun ajaran
+        // tidak aktif = 422 validation_failed.
+        return $this->studentService->createScope($this->currentUser(), $rombelId);
     }
 
     public function countRows($file): int
@@ -125,15 +117,103 @@ class StudentImportService
     }
 
     /**
-     * Preview HANYA validasi struktural/format (Form Request-style per
-     * $this->rules) — TIDAK ada business logic/scope check di sini (tidak
-     * memanggil StudentService::store() sama sekali), sesuai API Contract
-     * §18: "Preview bukan authorization... belum final terhadap race
-     * condition." Makanya preview tidak butuh rombel_id.
+     * Preview (FEAT-ADMIN-002b, keputusan pemilik 12 Des 2026): validasi struktural DAN seluruh aturan bisnis commit,
+     * READ-ONLY (tanpa insert, tanpa hash password, tanpa audit). Aturannya diambil dari StudentService::enrollmentViolation()
+     * (satu sumber dengan store()/commit) dengan fakta yang dibaca MASSAL: jumlah query tetap, tidak tumbuh per baris.
+     * Kesalahan dilaporkan dengan bentuk dan kode yang SAMA dengan commit (melalui normalizeErrors()). Commit tetap
+     * mengulang validasi di dalam transaksi, jadi preview yang lolos tidak menjamin commit lolos (balapan data).
+     *
+     * Field lama tetap (total_rows, valid_count, invalid_count, invalid_rows, sample_valid); ditambah errors[] dan can_commit.
      */
-    public function preview($file): array
+    public function preview($file, int $rombelId): array
     {
-        return $this->buildImporter()->preview($file);
+        $scope = $this->assertOwnActiveRombel($rombelId);
+
+        $importer = $this->buildImporter();
+        $validated = $importer->validate($file);
+        $summary = $importer->summarize($validated);
+
+        // F-38 (batas baris): sama dengan commit; preview tidak boleh lebih longgar.
+        if ($summary['total_rows'] > ImportService::MAX_ROWS) {
+            throw new HttpException(422, 'File melebihi batas maksimal ' . ImportService::MAX_ROWS . ' baris');
+        }
+
+        $failed = array_merge($validated['invalid'], $this->businessFailures($validated['valid'], $scope));
+        usort($failed, fn ($a, $b) => $a['row'] <=> $b['row']);
+
+        $errors = $this->normalizeErrors($failed);
+
+        return $summary + ['errors' => $errors, 'can_commit' => $errors === []];
+    }
+
+    /**
+     * Aturan bisnis commit untuk baris yang lolos validasi struktural, tanpa menulis apa pun. Tiga query massal
+     * (Student per NISN, assignment aktif pada tahun ajaran scope, akun non-Student bernama NISN).
+     * NISN yang sama pada beberapa baris: baris pertama yang lolos "mendaftarkan" siswa itu pada rombel scope, jadi baris
+     * berikutnya menjadi duplicate_assignment, persis seperti commit (baris pertama sudah tersimpan di transaksi yang
+     * sama). Baris pertama yang gagal tidak mendaftarkan siapa pun, jadi baris berikutnya dinilai ulang dari keadaan awal.
+     *
+     * @return array<int, array{row:int, errors:array}> format internal yang sama dengan kegagalan baris pada commit
+     */
+    protected function businessFailures(array $validRows, object $scope): array
+    {
+        if ($validRows === []) {
+            return [];
+        }
+
+        $nisns = array_values(array_unique(array_map(fn ($r) => (string) $r['data']['nisn'], $validRows)));
+
+        // Student::first() pada store() tanpa urutan; di sini Student dengan id terkecil per NISN.
+        $students = Student::whereIn('nisn', $nisns)->orderBy('id')->get()->unique('nisn')->keyBy('nisn');
+
+        $activeRombel = $students->isEmpty() ? collect() : StudentClassAssignment::whereIn('student_id', $students->pluck('id'))
+            ->where('academic_year_id', $scope->academic_year_id)
+            ->where('status', 'active')
+            ->pluck('rombel_id', 'student_id');
+
+        $newNisns = array_values(array_diff($nisns, $students->keys()->all()));
+        $staffTaken = $newNisns === [] ? collect() : User::whereIn('username', $newNisns)
+            ->where('role', '!=', 'student')
+            ->pluck('username')
+            ->flip();
+
+        $enrolledInFile = []; // NISN yang sudah "didaftarkan" oleh baris sebelumnya yang lolos
+        $failures = [];
+
+        foreach ($validRows as $row) {
+            $nisn = (string) $row['data']['nisn'];
+
+            if (isset($enrolledInFile[$nisn])) {
+                $violation = $this->studentService->enrollmentViolation($scope, true, $scope->school_id, false, $scope->rombel_id);
+            } else {
+                $existing = $students->get($nisn);
+
+                $violation = $this->studentService->enrollmentViolation(
+                    $scope,
+                    $existing !== null,
+                    $existing?->school_id,
+                    $existing === null && $staffTaken->has($nisn),
+                    $existing ? ($activeRombel[$existing->id] ?? null) : null
+                );
+            }
+
+            if ($violation === null) {
+                $enrolledInFile[$nisn] = true;
+
+                continue;
+            }
+
+            $failures[] = [
+                'row'    => $row['row'],
+                'errors' => ['general' => [json_encode([
+                    'code'    => $violation['code'],
+                    'field'   => $violation['field'],
+                    'message' => $violation['message'],
+                ])]],
+            ];
+        }
+
+        return $failures;
     }
 
     /**
