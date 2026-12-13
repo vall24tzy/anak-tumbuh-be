@@ -129,3 +129,24 @@ Super Admin memegang kredensial login anak SD dari banyak sekolah (kartu QR). Ti
 K4 (termasuk klarifikasi), DS-06, dan DS-07 dijawab Pemilik dan ditandatangani 10 Des 2026. Informasi yang belum terverifikasi pada bagian 5a (E7 dan E8) tetap berstatus belum terverifikasi saat penandatanganan.
 
 **Catatan pencatatan tanda tangan:** nama dan tanggal pada baris persetujuan dokumen ini dimasukkan oleh Claude Peninjau atas instruksi tertulis eksplisit Pemilik (percakapan Peninjau, 10 Des 2026). Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi Pemilik tersebut dan riwayat commit repo.
+
+## 7. Penegasan Pemilik: regenerate QR oleh Super Admin hanya untuk siswa `active` (13 Des 2026)
+
+Penegasan atas DS-03, **bukan perubahan** keputusan bagian 1 dan bukan koreksi baris yang sudah ditandatangani: baris bagian 2.1 untuk `POST /qr-tokens/{student_id}/regenerate` tidak diedit; bagian ini melengkapinya. Aturannya sudah diputuskan Pemilik sebelumnya (tercatat 12 Des 2026 pada catatan Board FEAT-ADMIN-001 dan pada addendum `FEAT-ADMIN-001.md`) dan sudah diimplementasikan; yang belum ada adalah penulisannya di sini dan di Matrix.
+
+| Hal | Penegasan |
+|---|---|
+| Aturan | Super Admin hanya boleh me-regenerate QR siswa berstatus `active`. Siswa `inactive` atau `graduated`: **403 `forbidden`** (kode yang sudah ada; tidak ada kode galat baru). Siswa tidak ada: 404 `not_found` (tidak berubah). |
+| Teacher | Tidak berubah. Teacher tetap hanya siswa di rombel aktifnya; siswa `inactive` atau `graduated` sudah tidak punya assignment aktif (ditutup saat lifecycle), sehingga Teacher secara praktis juga hanya mencapai siswa `active`. |
+| Alasan | Kredensial login hanya diterbitkan untuk akun yang boleh login; siswa `inactive` dan `graduated` ditolak saat login (DB Design 5.5). Sejalan dengan DF-04 (kartu hanya untuk siswa aktif). |
+| Yang tidak berubah | Regenerate tetap satu siswa per panggilan, tanpa regenerate massal, audit `qr_regenerate` beraktor pemanggil, respons `no-store`, tanpa endpoint baru, tanpa perubahan skema. |
+
+**Dampak ke sumber kebenaran lain (disinkronkan terpisah):** Matrix #84 (teks), Business Rules 29 dan 36, Final Checklist "QR regenerate", dan Changelog v5.4; addendum Contract (bagian kartu satuan, bahan API Contract v1.4); addendum FEAT-ADMIN-001. DB Design: tidak ada perubahan.
+
+**Persetujuan bagian 7:**
+
+| Keputusan | Disetujui oleh | Tanggal |
+|---|---|---|
+| Regenerate Super Admin hanya siswa `active` (bagian 7) | Pemilik (peran dipegang pengembang backend tunggal) | 13 Des 2026 |
+
+**Catatan pencatatan:** baris persetujuan ini ditulis oleh Claude atas instruksi tertulis eksplisit Pemilik dalam percakapan 13 Des 2026. Ini bukan tanda tangan tulisan tangan; keabsahannya bertumpu pada instruksi tersebut dan riwayat commit repo.
