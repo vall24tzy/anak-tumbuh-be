@@ -64,7 +64,7 @@ Riwayat di atas tidak diubah. Detail: addendum `FEAT-ADMIN-001.md`, "Pembaruan 1
 2. **Opsi C (tahun ajaran aktif):** `QrCardService::issueForRombel()` hanya memproses assignment `active` pada Academic Year yang `is_active`; rombel tahun lama = 200 `cards: []`. Menggantikan gap nomor 3 dan catatan 13 Des nomor 1 dan 2 di atas (H2 kini sesuai).
 
 **STATUS EKSEKUSI (perubahan ini):**
-- **Lokal (PHP 8.3.30): BELUM ADA.** Hasil lokal diisi pemilik setelah menjalankan `php artisan test`. Perkiraan, bukan klaim: 752 + 2 test baru = 754 passed.
+- **Lokal (PHP 8.3.30), dijalankan pemilik 13 Des 2026 pada commit `e565b6b`:** `SuperAdminQrTest` 14 passed (103 assertions); suite penuh `php artisan test` **754 passed (4803 assertions), 0 gagal**. Sesuai perkiraan (752 + 2 test baru). Hasil ini dilaporkan pemilik; tidak dijalankan ulang oleh pemeriksa.
 - **Sandbox (hanya pembanding; PHP 8.3.6, PostgreSQL 16; sandbox terbukti menjalankan test pada commit dasar `8feb01e`: 12 passed pada `SuperAdminQrTest` sebelum perubahan):**
   - `SuperAdminQrTest`: 14 passed (103 assertions).
   - Suite penuh dibagi per folder (satu kali jalan lengkap): 754 test, 746 passed dan 8 gagal; delapan itu kelompok lingkungan `Deploy\TrustedProxies*Test` dan `Security\EnforceHttpsTest`, kelompok yang sama yang gagal di sandbox pada kode asli.
