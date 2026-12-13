@@ -183,9 +183,33 @@ class SchoolRombelCountsTest extends TestCase
         $r = Rombel::create(['school_id' => $w['school']->id, 'academic_year_id' => $old->id, 'name' => 'IX-A', 'grade_level' => 9]);
         $this->siswa($w['school'], $r, '0051110004');
 
+        // Keputusan 13 Des 2026 (opsi C): rombel tahun ajaran lama tetap menghitung student_count, tetapi
+        // qr_pending_count 0 karena kartu hanya untuk assignment pada Academic Year yang is_active.
         $item = $this->list($w['school'], "?academic_year_id={$old->id}")->assertStatus(200)->json('data.0');
         $this->assertSame(1, $item['student_count']);
-        $this->assertSame(1, $item['qr_pending_count']);
+        $this->assertSame(0, $item['qr_pending_count']);
+    }
+
+    /** @test */
+    public function siswa_dengan_assignment_aktif_di_tahun_lama_dan_baru_dihitung_pending_hanya_di_rombel_tahun_aktif(): void
+    {
+        $w = $this->dunia();
+        $baru = $this->siswa($w['school'], $w['rombel'], '0051110001');
+
+        $old = AcademicYear::create([
+            'school_id' => $w['school']->id, 'name' => '2025/2026', 'start_date' => '2025-07-01',
+            'end_date' => '2026-06-30', 'is_active' => false,
+        ]);
+        $lama = Rombel::create(['school_id' => $w['school']->id, 'academic_year_id' => $old->id, 'name' => 'VI-A', 'grade_level' => 6]);
+        $this->fxStudentAssignment($baru, $lama); // assignment tahun lama masih 'active'
+
+        $aktif = $this->list($w['school'])->assertStatus(200)->json('data.0');
+        $this->assertSame(1, $aktif['student_count']);
+        $this->assertSame(1, $aktif['qr_pending_count']);
+
+        $tahunLama = $this->list($w['school'], "?academic_year_id={$old->id}")->assertStatus(200)->json('data.0');
+        $this->assertSame(1, $tahunLama['student_count']);
+        $this->assertSame(0, $tahunLama['qr_pending_count']);
     }
 
     /** @test */

@@ -43,3 +43,19 @@ Tiga field baru pada item `GET /schools/{school_id}/rombels` (Super Admin, hanya
 4. **Hasil test lokal belum ada** untuk task ini; angka di log hanya dari sandbox.
 
 **Belum terbukti oleh pemeriksaan ini:** semua test; waktu respons dengan banyak rombel dan siswa di Supabase.
+
+## Perubahan 13 Des 2026 (keputusan Pemilik opsi C; belum di-commit)
+
+Riwayat di atas tidak diubah. Detail: addendum `FEAT-ADMIN-003.md`, "Pembaruan 13 Des 2026". Menggantikan temuan nomor 1 pada catatan pemeriksaan pembanding 13 Des di atas (filter tahun ajaran aktif).
+
+- **Perubahan:** `qr_pending_count` hanya menghitung assignment pada Academic Year yang `is_active` di sekolahnya; rombel tahun ajaran lama = 0. `student_count` dan field lain tidak berubah.
+- **Test:** `SchoolRombelCountsTest` 7 test (satu asersi diubah, satu test baru).
+
+**STATUS EKSEKUSI (perubahan ini):**
+- **Lokal (PHP 8.3.30): BELUM ADA.** Perkiraan, bukan klaim: 752 + 1 test baru = 753 passed pada suite penuh cabang ini (tanpa 8 test lingkungan yang lolos di lokal).
+- **Sandbox (hanya pembanding; PHP 8.3.6, PostgreSQL 16; sandbox terbukti menjalankan test):**
+  - `SchoolRombelCountsTest`: 7 passed (39 assertions) untuk perubahan 13 Des; folder `Audit` 8 passed.
+  - Suite penuh per folder: 761 test, 753 passed dan 8 gagal, kedelapannya kelompok lingkungan (`Deploy\TrustedProxies*Test`, `Security\EnforceHttpsTest`) seperti pada kode asli.
+  - Uji mutasi: perubahan kode dicabut, dua test gagal (2 failed, 5 passed); dikembalikan, semua lulus.
+- **Belum terbukti:** hasil lokal; paritas lintas endpoint dengan `qr-cards` (cabang ini tidak memuat `QrCardService`; setelah merge atau FEAT-TEST-001, K2).
+- Task tidak dinyatakan DONE oleh catatan ini.
