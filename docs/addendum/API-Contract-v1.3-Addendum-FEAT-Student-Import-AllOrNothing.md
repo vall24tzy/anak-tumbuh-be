@@ -1,6 +1,6 @@
-# API Contract v1.3 — Addendum: Student Import all-or-nothing, preview, dan daftar siswa Super Admin (DRAF)
+# API Contract v1.3 — Addendum: Student Import all-or-nothing, preview, dan daftar siswa Super Admin (DISETUJUI 14 Des 2026)
 
-**Tanggal:** 12 Des 2026 (diperbarui setelah audit) · **Status:** DRAF; bentuk respons commit DISAHKAN Pemilik (K5), bagian 4 sampai 7 mengikuti keputusan 12 Des 2026 dan belum diimplementasikan; mengikuti `SoT-Amendment-FEAT-Import-Student-AllOrNothing.md` (IMP-AON-01; menunggu tanda tangan Pemilik). API Contract v1.3 FINAL **tidak ditulis ulang**; perubahan ini dicatat untuk v1.4 (FEAT-DOC-002).
+**Tanggal:** 12 Des 2026 (diperbarui setelah audit) · **Status:** keputusan IMP-AON-01 dan Bagian 4 amandemen DISETUJUI Pemilik 14 Des 2026; bentuk respons commit DISAHKAN (K5); batas baris import 100 (OPEN-02, 14 Des 2026; lihat bagian 8). Kode: bagian 3 ada di cabang `deploy/feat-admin-002` (tahap 002b: preview dan K1 termasuk), bagian 6 di `deploy/feat-admin-004`; penurunan batas ke 100 = FEAT-ADMIN-002c; mengikuti `SoT-Amendment-FEAT-Import-Student-AllOrNothing.md` (IMP-AON-01). API Contract v1.3 FINAL **tidak ditulis ulang**; perubahan ini dicatat untuk v1.4 (FEAT-DOC-002).
 
 **Sumber bentuk respons:** `docs/addendum/FEAT-ADMIN-002.md` di cabang `deploy/feat-admin-002` (9298798). Bentuk respons commit (bagian 3) mengikuti kode di cabang itu dan disahkan Pemilik (K5, 12 Des 2026); tidak ada test yang dijalankan untuk addendum ini. Bagian 4 sampai 7 adalah kontrak untuk pekerjaan yang belum dikerjakan (FEAT-ADMIN-002b dan FEAT-ADMIN-004).
 
@@ -17,7 +17,7 @@
 | §28 "Partial Processing" | "Response selalu 200 untuk commit yang berhasil dieksekusi (meskipun sebagian row ditolak)" | Untuk Student Import: 200 juga untuk commit yang **ditolak seluruhnya** (lihat bagian 3). Kegagalan struktural file tetap 422. |
 | §29 dan matriks jejak (baris "§6.2 Teacher import Student" dan "§6.2 Student Import validate/resolve/reject"), final checklist IMPORT | "Partial processing", "[x] Partial processing" | Student Import: all-or-nothing. Row-level error tetap. |
 
-Tidak berubah: Teacher Import (`POST /teachers/import`, §15) tetap partial; batas 4 MB (D-29; sebelumnya 5 MB) dan 200 baris; `.xlsx` saja; 422 level file (F-34); pemrosesan sinkron (F-38); semua kode galat per baris.
+Tidak berubah: Teacher Import (`POST /teachers/import`, §15) tetap partial; batas 4 MB (D-29; sebelumnya 5 MB) dan **100 baris** (OPEN-02, 14 Des 2026; sebelumnya 200); `.xlsx` saja; 422 level file (F-34); pemrosesan sinkron (F-38); semua kode galat per baris.
 
 ## 2. Perilaku (Teacher dan Super Admin)
 
@@ -47,7 +47,7 @@ Tidak berubah: Teacher Import (`POST /teachers/import`, §15) tetap partial; bat
 
 ## 4. Preview (FEAT-ADMIN-002b, keputusan 12 Des 2026)
 
-`POST /student-imports/preview`, multipart: `file` (.xlsx, maks 4 MB (D-29), maks 200 baris) dan **`rombel_id` (wajib)**. Akses dan scope sama dengan commit (bagian 5).
+`POST /student-imports/preview`, multipart: `file` (.xlsx, maks 4 MB (D-29), maks 100 baris) dan **`rombel_id` (wajib)**. Akses dan scope sama dengan commit (bagian 5).
 
 - Menjalankan **semua aturan commit secara read-only** (tanpa menyimpan data, tanpa membuat akun): validasi struktural; `cross_school_nisn`; `nisn_conflicts_with_staff_username`; `duplicate_assignment`; `assignment_conflict`; NISN kembar dalam satu file (kode sama dengan yang dihasilkan commit).
 - Commit tetap menjalankan ulang validasi dalam transaksi (race condition); preview yang lolos tidak menjamin commit lolos.
@@ -86,3 +86,7 @@ Rekomendasi implementasi (boleh ditinjau saat pengerjaan): kedua tambahan dihitu
 ## 7. Untuk API Contract v1.4
 
 Ganti §2 (prinsip), §18 (termasuk batas 4 MB), §28, catatan F-53, matriks jejak, dan final checklist sesuai bagian 1; tambahkan bagian 3 sampai 6; perbarui §17 untuk `GET /students` Super Admin.
+
+## 8. Batas baris import (OPEN-02, diputuskan Pemilik 14 Des 2026)
+
+Batas baris per file turun dari 200 menjadi **100** pada §18 dan §28, untuk import Student dan import guru (satu konstanta `ImportService::MAX_ROWS`). File dengan lebih dari 100 baris: 422 `validation_failed` (perilaku sama seperti sebelumnya untuk batas 200; hanya angkanya yang berubah). Satu file hanya untuk satu rombel (`rombel_id` tunggal), sehingga 100 baris melebihi kebutuhan satu kelas. Waktu respons 100 baris diukur di Preview (FEAT-TEST-001). Pekerjaan kode: FEAT-ADMIN-002c.
