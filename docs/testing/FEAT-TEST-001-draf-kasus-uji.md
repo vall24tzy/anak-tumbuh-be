@@ -27,6 +27,8 @@ Sumber: Board v1.9 baris FEAT-TEST-001 AC (1)-(4), addendum FEAT-QR-001 (bagian 
 | A11 | Throttle: 6 permintaan dalam semenit, akun sama | ke-6 = 429 `rate_limit_exceeded`; akun lain tidak terpengaruh |
 | A12 | Kartu satuan: `POST /qr-tokens/{student_id}/regenerate` lalu login dengan QR lama | QR lama gagal 401, QR baru berhasil |
 | A13 | Cek audit di DB | satu baris `qr_regenerate` per siswa; tidak ada baris untuk request gagal |
+| A14 | `data.rombel` pada 200 (Teacher dan Super Admin) | memuat `id`, `name`, dan `grade_level` (integer, sama dengan `rombels.grade_level`); field lain tidak berubah (FEAT-QR-002) |
+| A15 | `data.school` bila kecamatan atau kabupaten belum diisi | kunci `kecamatan` dan `kabupaten` ada dengan nilai `null` |
 
 ## B. Kecamatan dan kabupaten (SCHOOL-001) + `/auth/me` staf (SCHOOL-002, usulan)
 
@@ -82,8 +84,8 @@ Endpoint: `PATCH /students/{id}/premium`, `POST /students/premium/bulk`, `PATCH 
 
 ## F. Regresi (AC 2)
 
-- Ulang TEST-001 dan TEST-002 di Preview. Kriteria: **0 respons 5xx**, tanpa regresi angka lama (import 150 dan 200 baris, batas login 5/menit).
-- Catat waktu import 200 baris. Margin ke batas 10 detik tipis (9,4 detik, catatan Board); jangan dinyatakan lulus tanpa angka.
+- Ulang TEST-001 dan TEST-002 di Preview. Kriteria: **0 respons 5xx**, tanpa regresi angka lama (import 100 baris, batas login 5/menit; batas import turun dari 200 ke 100 sejak OPEN-02, 14 Des 2026).
+- Catat waktu import 100 baris (batas baru, OPEN-02). Margin ke batas 10 detik pada 200 baris tipis (9,4 detik, catatan Board); jangan dinyatakan lulus tanpa angka.
 - Suite penuh `php artisan test` pada commit rilis: 0 gagal (di lokal).
 
 ## G. Pemeriksaan manual / di Preview (AC 3 dan bukti yang belum ada)
@@ -131,7 +133,8 @@ Dijalankan untuk Teacher DAN Super Admin.
 | I13 | Headmaster dan Student pada semua endpoint import | 403 |
 | I14 | Import guru (`POST /teachers/import`) | tetap partial (regresi) |
 | I15 | `student_create`: Super Admin `POST /students` | satu baris audit; kegagalan audit tidak menggagalkan pembuatan; Teacher tidak menghasilkan audit |
-| I16 | Performa: 200 baris valid dan 200 baris dengan kesalahan di Preview/Supabase | catat angka preview dan commit; target commit <= 8 detik; bila lebih, OPEN-02 (turunkan ke 100) |
+| I16 | Performa: 100 baris valid dan 100 baris dengan kesalahan di Preview/Supabase | catat angka preview dan commit; target commit <= 8 detik (batas baris sudah 100, OPEN-02 diputuskan 14 Des 2026; bila tetap lebih, turunkan lagi dengan keputusan baru) |
+| I17 | File tepat 100 baris dan 101 baris (preview dan commit; Student dan guru) | 100 baris diproses; 101 baris 422 `validation_failed` tanpa data tersimpan |
 
 ## J. Daftar siswa Super Admin (FEAT-ADMIN-004, K2)
 
@@ -153,6 +156,8 @@ Dijalankan untuk Teacher DAN Super Admin.
 | K2 | `qr_pending_count` | sama dengan jumlah kartu yang akan diterbitkan `POST /rombels/{id}/qr-cards` |
 | K3 | Jumlah query | tidak per baris |
 | K4 | Role selain Super Admin | 403 |
+| K5 | Rombel tahun ajaran lama (opsi C, 13 Des 2026) | `qr_pending_count` 0 dan `student_count` tetap; `POST qr-cards` pada rombel itu 200 dengan `cards: []` |
+| K6 | Paritas lintas endpoint (baru bisa setelah merge) | untuk rombel tahun aktif dan tahun lama: `qr_pending_count` = jumlah `cards` yang diterbitkan `qr-cards`, termasuk siswa tanpa baris `qr_tokens` dan siswa dengan assignment aktif di dua tahun ajaran |
 
 ## L. Pembayaran: uji manual yang diminta log PAY-001 dan PAY-002 (di Preview)
 
@@ -170,3 +175,10 @@ Alur sandbox end-to-end (bayar, gagal, kedaluwarsa, terlambat) tetap di FEAT-PAY
 - Draf ini mencakup ADMIN-001 (H), ADMIN-002/002b (I), ADMIN-004 (J), ADMIN-003 (K), dan uji manual PAY-001/002 (L). Ketergantungan: FEAT-INTEG-001 (BE uji dan akun uji) dan FEAT-REVIEW-001.
 - Semua rujukan "Orang 2" dan "Pemilik" dibaca sebagai pengembang backend tunggal (perubahan peran 10 Des 2026); isi bagian A sampai G tidak diubah kecuali A8.
 - Draf ini belum dijalankan; hasil resmi nanti di `docs/testing/FEAT-TEST-001-result.md` dari komputer pengembang (PHP 8.3.30).
+
+## Catatan pembaruan 14 Des 2026
+
+- OPEN-02 diputuskan: batas import 100 baris (Student dan guru). I16 dan F diperbarui; I17 baru.
+- IMP-AON-01 dan Bagian 4 disetujui Pemilik 14 Des 2026; seluruh bagian I berlaku sebagai kasus uji wajib.
+- A14 dan A15 baru (FEAT-QR-002: `grade_level` pada `data.rombel`); K5 dan K6 baru (opsi C ADMIN-003, 13 Des 2026). H2 sudah sesuai opsi C.
+- Draf ini belum dijalankan; hasil resmi di `docs/testing/FEAT-TEST-001-result.md` dari komputer pengembang (PHP 8.3.30).
