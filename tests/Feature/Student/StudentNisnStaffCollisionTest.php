@@ -156,7 +156,7 @@ class StudentNisnStaffCollisionTest extends TestCase
     }
 
     /** @test */
-    public function import_baris_bentrok_staf_gagal_per_baris_field_nisn_baris_lain_tetap_diproses(): void
+    public function import_baris_bentrok_staf_gagal_per_baris_field_nisn_dan_seluruh_import_ditolak(): void
     {
         $this->fxTeacher($this->school, '1980040400'); // NIP guru lain sekolah ini
         $this->fxStudent($this->school, '0051110005'); // reuse sah di tengah file
@@ -172,8 +172,10 @@ class StudentNisnStaffCollisionTest extends TestCase
                 'rombel_id' => $this->rombel->id,
             ])->assertStatus(200);
 
+        // FEAT-ADMIN-002: import ALL-OR-NOTHING; satu baris bermasalah = tidak ada siswa yang tersimpan.
         $this->assertSame(4, $response->json('data.total_rows'));
-        $this->assertSame(3, $response->json('data.successful_rows'));
+        $this->assertFalse($response->json('data.committed'));
+        $this->assertSame(0, $response->json('data.successful_rows'));
         $this->assertSame(1, $response->json('data.rejected_rows'));
 
         $error = $response->json('data.errors.0');
@@ -182,9 +184,9 @@ class StudentNisnStaffCollisionTest extends TestCase
         $this->assertSame('nisn_conflicts_with_staff_username', $error['code']);
 
         $this->assertSame(0, Student::where('nisn', '1980040400')->count());
-        $this->assertSame(1, Student::where('nisn', '0051110006')->count());
-        $this->assertSame(1, Student::where('nisn', '0051110007')->count());
-        $this->assertSame('done', ImportBatch::findOrFail($response->json('data.batch_id'))->status);
+        $this->assertSame(0, Student::where('nisn', '0051110006')->count());
+        $this->assertSame(0, Student::where('nisn', '0051110007')->count());
+        $this->assertSame('rejected', ImportBatch::findOrFail($response->json('data.batch_id'))->status);
     }
 
     // ---------- 5: race window (jaring pengaman) ----------
