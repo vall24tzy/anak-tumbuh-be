@@ -41,7 +41,7 @@ class StudentController extends Controller
 
     public function show(int $id)
     {
-        return $this->successResponse(new StudentResource($this->service->show($id)));
+        return $this->successResponse(new StudentResource($this->service->showWithPremium($id)));
     }
 
     // F-06: foto Student privat; otorisasi sama dengan show().

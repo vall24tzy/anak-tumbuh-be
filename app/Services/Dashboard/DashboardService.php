@@ -10,6 +10,7 @@ use App\Models\StudentClassAssignment;
 use App\Models\StudentHabit;
 use App\Models\Teacher;
 use App\Services\Gamification\LevelService;
+use App\Services\Premium\PremiumResolver;
 use App\Services\School\TeacherScopeService;
 use App\Services\Student\StudentClassAssignmentService;
 use Illuminate\Support\Carbon;
@@ -32,6 +33,7 @@ class DashboardService
         protected TeacherScopeService $teacherScope,
         protected StudentClassAssignmentService $assignments,
         protected LevelService $levels,
+        protected PremiumResolver $premium,
     ) {}
 
     protected function today(): string
@@ -83,6 +85,8 @@ class DashboardService
             ->distinct('habit_id')
             ->count('habit_id');
 
+        $premium = $this->premium->statusForStudent($student);
+
         return [
             'wali_kelas'          => $waliKelas,
             'habit_summary_today' => [
@@ -100,6 +104,9 @@ class DashboardService
             'photo' => $student->photo_path
                 ? route('students.photo', ['id' => $student->id])
                 : null,
+            // FEAT-PREM-001 (addendum Premium bagian 2): di AKHIR; status dibaca dari database lewat PremiumResolver.
+            'is_premium'    => $premium->isPremium,
+            'premium_until' => PremiumResolver::iso($premium->effectiveUntil),
         ];
     }
 

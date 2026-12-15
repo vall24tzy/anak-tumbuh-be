@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Services\Premium;
+
+use App\Models\Student;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * FEAT-PREM-001 (DF-08, DF-14; addendum FEAT-Premium bagian 1; errata DB bagian 3).
+ *
+ * SATU-SATUNYA tempat aturan premium. Tidak boleh disalin ke tempat lain; semua pemanggil memakai class ini.
+ *
+ * Aturan: siswa premium bila SALAH SATU dari tiga `premium_until` AKTIF pada waktu T:
+ *   1. students.premium_until;
+ *   2. rombels.premium_until dari assignment `active` siswa pada Academic Year yang `is_active` di SEKOLAH SISWA
+ *      (resolver yang sama dengan INTEG-ME-001, activeAssignmentInCurrentAcademicYear());
+ *   3. schools.premium_until sekolah siswa.
+ * "Aktif" = tidak NULL dan STRICT lebih besar dari T (tepat sama dengan T = tidak aktif). `premium_until` efektif =
+ * yang terbesar di antara yang AKTIF; null bila tidak ada. NULL dan nilai kedaluwarsa tidak ikut menentukan hasil
+ * (padanan CASE WHEN x > :t THEN x END sebelum GREATEST pada errata bagian 3). Siswa tanpa assignment aktif hanya
+ * dinilai dari tingkat 1 dan 3.
+ *
+ * T = waktu sekarang UTC dari APLIKASI (bukan now() database; kolom bertipe timestamp tanpa zona). Tidak ada state
+ * yang disimpan antar-panggilan (aman untuk worker yang hidup lintas request); tiap panggilan membaca T sekali.
+ *
+ * Penyimpanan: nilai kolom adalah string `Y-m-d H:i:s` dalam UTC dan SENGAJA tidak memakai cast Eloquent, supaya
+ * tafsirnya tidak bergantung APP_TIMEZONE. Semua baca/tulis lewat parseUtc(), toDb(), iso() di sini.
+ *
+ * Daftar (ranking, GET /students) memakai statusForStudents()/attach(): SATU query untuk banyak siswa, bukan
+ * pemanggilan per baris.
+ */
+class PremiumResolver
+{
+    /** Waktu acuan T: sekarang, UTC. Ikut Carbon::setTestNow()/travelTo() di test. */
+    public function now(): CarbonImmutable
+    {
+        return Carbon::now('UTC')->toImmutable();
+    }
+
+    public function statusForStudent(Student|int $student, ?CarbonInterface $at = null): PremiumStatus
+    {
+        $id = $student instanceof Student ? (int) $student->id : $student;
+
+        return $this->statusForStudents([$id], $at)[$id] ?? $this->evaluate(null, null, null, $this->moment($at));
+    }
+
+    /**
+     * @param  int[]  $studentIds
+     * @return array<int, PremiumStatus>  dikunci id siswa; id yang tidak ada tidak muncul.
+     */
+    public function statusForStudents(array $studentIds, ?CarbonInterface $at = null): array
+    {
+        $ids = array_values(array_unique(array_map('intval', $studentIds)));
+
+        if ($ids === []) {
+            return [];
+        }
+
+        $t = $this->moment($at);
+
+        // Satu query. Academic Year aktif dan assignment aktif masing-masing dijamin paling banyak satu baris
+        // (uq_academic_years_one_active_per_school, uq_sca_one_active_per_student_year), jadi join ini tidak
+        // menggandakan baris. Academic Year diambil dari SEKOLAH SISWA (students.school_id).
+        $rows = DB::table('students as s')
+            ->join('schools as sc', 'sc.id', '=', 's.school_id')
+            ->leftJoin('academic_years as ay', function ($join) {
+                $join->on('ay.school_id', '=', 's.school_id')->where('ay.is_active', '=', true);
+            })
+            ->leftJoin('student_class_assignments as sca', function ($join) {
+                $join->on('sca.student_id', '=', 's.id')
+                    ->on('sca.academic_year_id', '=', 'ay.id')
+                    ->where('sca.status', '=', 'active');
+            })
+            ->leftJoin('rombels as r', 'r.id', '=', 'sca.rombel_id')
+            ->whereIn('s.id', $ids)
+            ->select([
+                's.id',
+                's.premium_until as student_until',
+                'r.premium_until as rombel_until',
+                'sc.premium_until as school_until',
+            ])
+            ->get();
+
+        $result = [];
+
+        foreach ($rows as $row) {
+            $result[(int) $row->id] = $this->evaluate(
+                self::parseUtc($row->student_until),
+                self::parseUtc($row->rombel_until),
+                self::parseUtc($row->school_until),
+                $t,
+            );
+        }
+
+        return $result;
+    }
+
+    /**
+     * Pasang PremiumStatus pada tiap Student (relasi `premiumStatus`, tidak disimpan) dengan SATU query.
+     * Dipakai resource daftar/detail; Student yang tidak ada di database dilewati.
+     *
+     * @param iterable<Student> $students
+     */
+    public function attach(iterable $students, bool $exposeSources = false, ?CarbonInterface $at = null): void
+    {
+        $list = is_array($students) ? $students : iterator_to_array($students, false);
+
+        if ($list === []) {
+            return;
+        }
+
+        $map = $this->statusForStudents(array_map(fn (Student $s) => (int) $s->id, $list), $at);
+
+        foreach ($list as $student) {
+            $status = $map[(int) $student->id] ?? null;
+
+            if ($status) {
+                $student->setRelation('premiumStatus', $exposeSources ? $status->exposingSources() : $status);
+            }
+        }
+    }
+
+    /** Aturan murni (tanpa database): dipanggil statusForStudents() dan diuji langsung. */
+    public function evaluate(
+        ?CarbonImmutable $student,
+        ?CarbonImmutable $rombel,
+        ?CarbonImmutable $school,
+        CarbonInterface $t,
+    ): PremiumStatus {
+        $effective = null;
+
+        foreach ([$student, $rombel, $school] as $until) {
+            if ($until !== null && $until->greaterThan($t) && ($effective === null || $until->greaterThan($effective))) {
+                $effective = $until;
+            }
+        }
+
+        return new PremiumStatus(
+            isPremium: $effective !== null,
+            effectiveUntil: $effective,
+            sources: ['student' => $student, 'rombel' => $rombel, 'school' => $school],
+        );
+    }
+
+    // --- konversi waktu (satu tempat) -----------------------------------------------------------------------
+
+    /** Nilai kolom database (UTC, mis. "2027-01-31 16:59:59" atau dengan pecahan) -> CarbonImmutable UTC. */
+    public static function parseUtc(?string $value): ?CarbonImmutable
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+
+        return CarbonImmutable::parse($value, 'UTC')->utc();
+    }
+
+    /** CarbonImmutable -> string kolom (UTC, detik penuh). */
+    public static function toDb(?CarbonInterface $value): ?string
+    {
+        return $value?->clone()->utc()->format('Y-m-d H:i:s');
+    }
+
+    /** ISO 8601 UTC dengan akhiran Z (format yang sama dengan qr_regenerated_at); null bila kosong. */
+    public static function iso(?CarbonInterface $value): ?string
+    {
+        return $value?->clone()->utc()->toIso8601ZuluString();
+    }
+
+    /** Nilai mentah kolom -> ISO 8601 UTC; dipakai SchoolResource dan RombelPremiumResource. */
+    public static function isoFromDb(?string $value): ?string
+    {
+        return self::iso(self::parseUtc($value));
+    }
+
+    private function moment(?CarbonInterface $at): CarbonImmutable
+    {
+        return $at ? CarbonImmutable::instance($at)->utc() : $this->now();
+    }
+}
