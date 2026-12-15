@@ -26,4 +26,5 @@ Route::prefix('v1')->group(function () {
     require base_path('routes/v1/dashboard.php');
     require base_path('routes/v1/gamification.php');
     require base_path('routes/v1/premium.php');
+    require base_path('routes/v1/payment.php');
 });
