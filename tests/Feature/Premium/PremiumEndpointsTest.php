@@ -412,7 +412,8 @@ class PremiumEndpointsTest extends TestCase
         $r->assertStatus(200);
 
         $this->assertSame(['VI-A', 'VII-A', 'VII-B', 'VIII-A'], array_column($r->json('data'), 'name'), 'grade_level, name, id; tahun lama tidak ikut');
-        $this->assertSame(['id', 'name', 'grade_level', 'academic_year_id', 'premium_until'], array_keys($r->json('data.2')));
+        // FEAT-ADMIN-003 (DS-06): lima kunci lama dan urutannya tetap; tiga kunci baru ditambahkan di akhir.
+        $this->assertSame(['id', 'name', 'grade_level', 'academic_year_id', 'premium_until', 'wali_kelas', 'student_count', 'qr_pending_count'], array_keys($r->json('data.2')));
         $this->assertSame(self::FUTURE, $r->json('data.2.premium_until'));
         $this->assertNull($r->json('data.1.premium_until'));
         $this->assertSame(['page' => 1, 'per_page' => 20, 'total' => 4, 'total_pages' => 1], $r->json('meta'));

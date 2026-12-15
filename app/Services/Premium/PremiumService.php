@@ -232,6 +232,52 @@ class PremiumService
 
         $query->orderBy('grade_level')->orderBy('name');
 
-        return $this->paginateQuery($query, $params); // tie-breaker id ASC ditambah helper
+        $page = $this->paginateQuery($query, $params); // tie-breaker id ASC ditambah helper
+
+        // FEAT-ADMIN-003 (DS-06): wali_kelas, student_count, qr_pending_count. Dua query agregat untuk SELURUH halaman
+        // (jumlah query tidak bergantung pada jumlah baris); hanya baca.
+        $rombelIds = $page->getCollection()->pluck('id')->all();
+
+        if ($rombelIds !== []) {
+            // student_count: semua siswa dengan assignment active di rombel itu, apa pun status siswanya.
+            // qr_pending_count: bagian darinya yang students.status = active, belum pernah punya QR
+            // (qr_tokens.regenerated_at null; tanpa baris qr_tokens juga dihitung belum pernah), DAN assignment-nya
+            // berada pada Academic Year yang is_active di sekolahnya (keputusan 13 Des 2026, opsi C; addendum
+            // FEAT-QR-Cards-School bagian 1.2 butir 2): kelayakan yang sama dengan POST /rombels/{id}/qr-cards.
+            // Rombel tahun ajaran lama: qr_pending_count 0 (student_count tidak berubah). students, qr_tokens, dan
+            // academic_years satu baris per kunci join, jadi tidak ada duplikasi.
+            $counts = DB::table('student_class_assignments as sca')
+                ->join('students as s', 's.id', '=', 'sca.student_id')
+                ->leftJoin('qr_tokens as q', 'q.student_id', '=', 's.id')
+                ->leftJoin('academic_years as ay', function ($join) {
+                    $join->on('ay.id', '=', 'sca.academic_year_id')
+                        ->on('ay.school_id', '=', 'sca.school_id')
+                        ->where('ay.is_active', true);
+                })
+                ->whereIn('sca.rombel_id', $rombelIds)
+                ->where('sca.status', 'active')
+                ->groupBy('sca.rombel_id')
+                ->selectRaw("sca.rombel_id, COUNT(*) AS student_count, COUNT(CASE WHEN s.status = 'active' AND q.regenerated_at IS NULL AND ay.id IS NOT NULL THEN 1 END) AS qr_pending_count")
+                ->get()
+                ->keyBy('rombel_id');
+
+            $wali = DB::table('teacher_class_assignments as tca')
+                ->join('teachers as t', 't.id', '=', 'tca.teacher_id')
+                ->whereIn('tca.rombel_id', $rombelIds)
+                ->where('tca.is_active', true)
+                ->orderBy('t.fullname')
+                ->orderBy('t.id')
+                ->get(['tca.rombel_id', 't.id', 't.fullname'])
+                ->groupBy('rombel_id');
+
+            foreach ($page->getCollection() as $rombel) {
+                $rombel->setAttribute('student_count', (int) ($counts[$rombel->id]->student_count ?? 0));
+                $rombel->setAttribute('qr_pending_count', (int) ($counts[$rombel->id]->qr_pending_count ?? 0));
+                $rombel->setAttribute('wali_kelas', ($wali[$rombel->id] ?? collect())
+                    ->map(fn ($t) => ['id' => $t->id, 'name' => $t->fullname])->values()->all());
+            }
+        }
+
+        return $page;
     }
 }
