@@ -25,7 +25,7 @@ use Tests\TestCase;
 // supaya cost di string hash ($2y$04$ vs $2y$10$) benar-benar membuktikan titik mana yang diturunkan.
 //
 // Yang TIDAK diuji di sini: durasi nyata di Vercel (TEST-001 di Preview tanpa BCRYPT_ROUNDS=4, diukur Orang 2).
-// Test ini membuktikan cost hash dan bahwa 150 dan 200 baris import tetap berhasil.
+// Test ini membuktikan cost hash dan bahwa 50 dan 100 baris import tetap berhasil.
 //
 // STATUS EKSEKUSI: ditulis di sandbox tanpa PHP/PostgreSQL; hasil run lihat team-log DEPLOY-IMPORT-001.
 
@@ -130,15 +130,15 @@ class RandomSecretCostTest extends TestCase
     }
 
     /** @test */
-    public function import_150_baris_berhasil_dan_semua_token_qr_round_rendah(): void
+    public function import_50_baris_berhasil_dan_semua_token_qr_round_rendah(): void
     {
-        $this->assertImportRows(150);
+        $this->assertImportRows(50);
     }
 
     /** @test */
-    public function import_200_baris_batas_maksimum_berhasil_dan_semua_token_qr_round_rendah(): void
+    public function import_100_baris_batas_maksimum_berhasil_dan_semua_token_qr_round_rendah(): void
     {
-        $this->assertImportRows(200);
+        $this->assertImportRows(100);
     }
 
     protected function assertImportRows(int $count): void

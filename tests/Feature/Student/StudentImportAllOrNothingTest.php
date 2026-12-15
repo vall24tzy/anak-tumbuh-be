@@ -469,15 +469,21 @@ class StudentImportAllOrNothingTest extends TestCase
     }
 
     /** @test */
-    public function preview_menolak_file_lebih_dari_200_baris_seperti_commit(): void
+    public function preview_menolak_file_lebih_dari_100_baris_seperti_commit(): void
     {
         $rows = [];
-        for ($i = 1; $i <= 201; $i++) {
+        for ($i = 1; $i <= 101; $i++) {
             $rows[] = ['Siswa ' . $i, sprintf('66%08d', $i), 'laki-laki'];
         }
 
+        // Tepat 100 baris masih diterima preview (commit 100 baris diuji di ImportSynchronousTest).
+        $res = $this->preview($this->sa, $this->rombelA1->id, array_slice($rows, 0, 100));
+        $res->assertStatus(200);
+        $this->assertTrue($res->json('data.can_commit'));
+
         $this->preview($this->sa, $this->rombelA1->id, $rows)->assertStatus(422);
-        $this->commit($this->sa, $this->rombelA1->id, $rows)->assertStatus(422);
+        $this->assertSame('validation_failed', $this->preview($this->sa, $this->rombelA1->id, $rows)->json('error.code'));
+        $this->commit($this->sa, $this->rombelA1->id, $rows)->assertStatus(422)->assertJsonPath('error.code', 'validation_failed');
         $this->assertSame(0, Student::count());
     }
 
