@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 // kini `name`, `kecamatan`, `kabupaten`; request wajib memuat SEKURANG-KURANGNYA salah satunya. Pengecekan itu
 // memakai array_key_exists pada input (withValidator), BUKAN required_without: validator Laravel menganggap
 // `kecamatan: null` sebagai "tidak ada", sehingga request hapus-nilai `{ "kecamatan": null }` akan ditolak.
-// `premium_until` TIDAK boleh ditambahkan ke $allowed (hanya lewat PATCH /schools/{id}/premium, FEAT-PREM-001).
+// Tanggal premium TIDAK boleh ditambahkan ke $allowed (hanya lewat PATCH /schools/{id}/premium, FEAT-PREM-001).
 // Field lain (address, logo, id, teachers_count, ...) DITOLAK 422 eksplisit (code: protected_field),
 // bukan silent-drop — pola UpdateStudentRequest (Matrix #11). Aturan `name` mengikuti CreateSchoolRequest:
 // max:150 (F-09, = schools.name varchar(150)) dan unique (F-11) dengan ignore id sekolah sendiri,

@@ -182,6 +182,8 @@ class PremiumResolverTest extends TestCase
     /** @test */
     public function attach_memakai_satu_query_berapa_pun_jumlah_siswa(): void
     {
+        // attach() dipanggil tanpa $at (memakai jam sekarang): bekukan waktu supaya fixture T+5 hari tidak kedaluwarsa.
+        $this->freezeNow();
         $w = $this->world();
         $this->setUntil('schools', $w['school']->id, $this->t()->addDays(5));
 

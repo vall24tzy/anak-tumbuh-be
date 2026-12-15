@@ -53,7 +53,7 @@ class SchoolKecamatanKabupatenTest extends TestCase
     // ---------- skema dan model ----------
 
     /** @test */
-    public function kolom_kecamatan_dan_kabupaten_varchar_100_nullable_dan_tanpa_premium_until(): void
+    public function kolom_kecamatan_dan_kabupaten_varchar_100_nullable(): void
     {
         $columns = DB::table('information_schema.columns')
             ->where('table_name', 'schools')
@@ -67,9 +67,6 @@ class SchoolKecamatanKabupatenTest extends TestCase
             $this->assertSame('YES', $columns[$name]->is_nullable, $name);
             $this->assertNull($columns[$name]->column_default, $name);
         }
-
-        // premium_until milik FEAT-PREM-001, bukan migration ini.
-        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasColumn('schools', 'premium_until'));
     }
 
     /** @test */
@@ -469,25 +466,21 @@ class SchoolKecamatanKabupatenTest extends TestCase
     }
 
     /** @test */
-    public function urutan_field_resource_berakhir_dengan_kecamatan_lalu_kabupaten_tanpa_premium_until(): void
+    public function urutan_field_resource_berakhir_dengan_kecamatan_kabupaten_premium_until(): void
     {
         $school = $this->schoolDenganWilayah();
         $token = $this->fxToken($this->fxSuperAdmin('sa_wilayah'));
 
-        // Detail dan list membawa counts; PATCH dan POST tidak. Kedua field baru selalu paling akhir.
+        // Detail dan list membawa counts; PATCH dan POST tidak. Urutan akhir: kecamatan, kabupaten, premium_until (FEAT-PREM-001).
         $detail = array_keys($this->apiGet($this->uri($school), $token)->assertStatus(200)->json('data'));
-        $this->assertSame(['kecamatan', 'kabupaten'], array_slice($detail, -2));
+        $this->assertSame(['kecamatan', 'kabupaten', 'premium_until'], array_slice($detail, -3));
         $this->assertLessThan(array_search('kecamatan', $detail), array_search('students_count', $detail));
 
         $patch = array_keys($this->apiPatch($this->uri($school), $token, ['kecamatan' => 'Baru'])->assertStatus(200)->json('data'));
-        $this->assertSame(['kecamatan', 'kabupaten'], array_slice($patch, -2));
+        $this->assertSame(['kecamatan', 'kabupaten', 'premium_until'], array_slice($patch, -3));
 
         $created = array_keys($this->apiPost(self::URI, $token, ['name' => 'SD Urutan'])->assertStatus(201)->json('data'));
-        $this->assertSame(['kecamatan', 'kabupaten'], array_slice($created, -2));
-
-        foreach ([$detail, $patch, $created] as $keys) {
-            $this->assertNotContains('premium_until', $keys, 'premium_until milik FEAT-PREM-001');
-        }
+        $this->assertSame(['kecamatan', 'kabupaten', 'premium_until'], array_slice($created, -3));
     }
 
     // ---------- audit nama tidak terganggu ----------
