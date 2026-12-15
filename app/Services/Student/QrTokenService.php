@@ -53,10 +53,29 @@ class QrTokenService
             throw new HttpException(403, 'Student ini di luar own active rombel Anda');
         }
 
+        $qrPayload = $this->issueToken($student);
+
+        // Non-blocking (DB Design v1.5 §5.16) — regenerate tetap sukses walau
+        // audit_logs tidak tersedia/gagal ditulis.
+        $this->auditLog->record($user, 'qr_regenerate', $student->user);
+
+        return $qrPayload;
+    }
+
+    /**
+     * FEAT-QR-001: inti penerbitan token QR, dipakai bersama oleh regenerate() (satuan) dan kartu QR sekelas
+     * (QrCardService). SATU sumber untuk pembuatan token dan penandatanganan payload; jangan disalin.
+     * TIDAK memeriksa scope dan TIDAK menulis audit: itu tanggung jawab pemanggil (regenerate() menulis audit
+     * langsung; kartu sekelas menulisnya SETELAH transaksi commit).
+     *
+     * updateOrCreate: 1 baris per Student (dibuat saat POST /students - STUDENT-001), meng-update baris yang
+     * sama, bukan insert baru; membuat baris bila belum ada. Token lama otomatis tidak berlaku.
+     * Return qr_payload (raw token hanya ada di sini, tidak disimpan plaintext).
+     */
+    public function issueToken(Student $student): string
+    {
         $rawToken = Str::random(64);
 
-        // updateOrCreate: 1 baris per Student (dibuat saat POST /students —
-        // STUDENT-001), meng-update baris yang sama, bukan insert baru.
         QrToken::updateOrCreate(
             ['student_id' => $student->id],
             [
@@ -64,10 +83,6 @@ class QrTokenService
                 'regenerated_at' => now(),
             ],
         );
-
-        // Non-blocking (DB Design v1.5 §5.16) — regenerate tetap sukses walau
-        // audit_logs tidak tersedia/gagal ditulis.
-        $this->auditLog->record($user, 'qr_regenerate', $student->user);
 
         return $this->signPayload($student->id, $rawToken);
     }

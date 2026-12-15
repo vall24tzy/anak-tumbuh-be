@@ -30,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
         $this->registerLoginIdentifierLimiter();
         $this->registerPasswordChangeLimiter();
+        $this->registerQrCardsLimiter();
     }
 
     /**
@@ -74,6 +75,19 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('password-change', function (Request $request) {
             return Limit::perMinute(10)->by('user:' . (auth('api')->id() ?? 'anon'));
+        });
+    }
+
+    /**
+     * FEAT-QR-001 (DF-07, addendum FEAT-QR-Cards-School bagian 1.1): limiter `qr-cards` untuk
+     * POST /rombels/{rombel_id}/qr-cards. Kunci = ID user dari jwt (guard `api`), TANPA IP; kuota 5 request/menit.
+     * Bucket terpisah dari `password-change`. Diterapkan oleh middleware `throttle.qr-cards` (ThrottleQrCards),
+     * BUKAN `throttle:` bawaan (alasan sama dengan ThrottlePasswordChange: prioritas middleware).
+     */
+    protected function registerQrCardsLimiter(): void
+    {
+        RateLimiter::for('qr-cards', function (Request $request) {
+            return Limit::perMinute(5)->by('user:' . (auth('api')->id() ?? 'anon'));
         });
     }
 }
