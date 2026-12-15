@@ -32,6 +32,7 @@ class AppServiceProvider extends ServiceProvider
         $this->registerPasswordChangeLimiter();
         $this->registerQrCardsLimiter();
         $this->registerPremiumOrderLimiter();
+        $this->registerPaymentWebhookLimiter();
     }
 
     /**
@@ -101,6 +102,19 @@ class AppServiceProvider extends ServiceProvider
     {
         RateLimiter::for('premium-order', function (Request $request) {
             return Limit::perMinute(10)->by('user:' . (auth('api')->id() ?? 'anon'));
+        });
+    }
+
+    /**
+     * FEAT-PAY-002 (Contract Payment 7.1): webhook pembayaran publik dibatasi per IP (penyedia memakai banyak IP, bawaan
+     * 120 per menit, dapat diubah lewat config payment.webhook_throttle_per_minute). Tidak ada autentikasi, jadi
+     * `throttle:` bawaan aman dipakai (kunci per IP, bukan per akun). Nilai IP benar hanya bila TRUSTED_PROXIES benar
+     * di Vercel (C-6): dibuktikan di Preview.
+     */
+    protected function registerPaymentWebhookLimiter(): void
+    {
+        RateLimiter::for('payment-webhook', function (Request $request) {
+            return Limit::perMinute((int) config('payment.webhook_throttle_per_minute', 120))->by('ip:' . $request->ip());
         });
     }
 }
