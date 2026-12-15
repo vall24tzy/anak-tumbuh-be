@@ -71,3 +71,93 @@ Hasil: Sesuai / Tidak sesuai / Tidak diperiksa. Rujukan baris untuk `feat/pay-00
 - `PremiumPlanService` dan `UpdatePremiumPlanRequest` **belum diperiksa baris demi baris**; perilakunya hanya dicakup `PremiumPlanTest` (lulus di sandbox).
 - **Belum ada adapter penyedia nyata** (FEAT-PAY-004), jadi tidak ada yang diuji terhadap Midtrans.
 - Pemeriksa bukan pihak independen dari pengembang (peran tunggal). Catatan ini adalah pemeriksaan pembanding, **bukan persetujuan independen**.
+
+---
+
+# FEAT-REVIEW-001 sebagian — Pemeriksaan pembanding ADMIN-001 dan ADMIN-002b
+
+**Tanggal:** 15 Des 2026 · **Pemeriksa:** Claude (akun BE-3), atas permintaan pengembang backend (satu orang, sekaligus pemilik proyek) · **Sifat:** pembacaan kode ditambah test pembanding di sandbox. **Pemeriksaan pembanding, bukan review independen dan bukan validasi lokal.** Bagian PAY di atas tidak diubah.
+
+## Ruang lingkup
+
+Hanya (a) ADMIN-001 dan (b) ADMIN-002b. ADMIN-004 diperiksa akun lain. PAY-001, PAY-002, PREM-002, dan ADMIN-003 tidak diulang (ADMIN-003 hanya dibaca untuk butir paritas `qr_pending_count`). Catatan ini tidak menyatakan seluruh FEAT-REVIEW-001 selesai.
+
+## Dasar pemeriksaan
+
+| Butir | Cabang | Commit diperiksa | Keterangan |
+|---|---|---|---|
+| ADMIN-001 | `deploy/feat-admin-001` | `a877add` (kode opsi C: `e565b6b`) | Basis `deploy/feat-qr-001`. `a877add` hanya menambah log. |
+| ADMIN-002b | `deploy/feat-admin-002` | `7fd0fd8` (kode: `d5c4390`) | Basis `deploy/vercel-pilot` e98fc26. |
+| Pembanding paritas | `deploy/feat-admin-003` | `0c97bd2` (kode: `410da9b`) | Hanya dibaca. |
+| SoT | Matrix v5.4 DRAF_2 rev14Des (baris #70, #84, #26 s/d #31, Business Rules 7, 29, 36); addendum FEAT-ADMIN-001 dan FEAT-ADMIN-002; HANDOFF v3 (1) | | |
+
+## Hasil pengujian (hanya pembanding)
+
+| Hasil | Angka | Batas |
+|---|---|---|
+| Sandbox, `a877add`: `SuperAdminQrTest`, `QrCardsTest`, `StudentListQrRegeneratedAtTest` | 45 passed (302 assertions) | Hanya tiga berkas ini. |
+| Sandbox, `7fd0fd8`: `StudentImportAllOrNothingTest`, `SuperAdminStudentCreateImportTest`, `StudentImportTest`, `StudentNisnStaffCollisionTest` | 45 passed (381 assertions) | Hanya empat berkas ini. |
+| Sandbox, `7fd0fd8`: `StudentImportRealTransactionTest` (termasuk dua proses PHP bersaing) dan `StudentImportPerfProbeTest` | 5 passed (41 assertions), 2 skipped | Probe dilewati bawaan (`RUN_PERF` tidak diset): **tidak ada angka waktu**. |
+| Suite penuh | **Tidak dijalankan** di sandbox untuk kedua cabang | Angka lokal pengembang (708 dan 728 passed) dikutip dari log cabang masing-masing; tidak diverifikasi di sini. |
+| Gabungan ADMIN-001 + ADMIN-003 (atau cabang lain) | **Tidak dijalankan** | Paritas pada butir A3 hanya dari pembacaan kode. |
+
+Lingkungan sandbox: PHP 8.3.6, PostgreSQL 16, `composer install` dari `composer.lock` tiap cabang.
+
+## Tabel review (Sesuai / Tidak sesuai / Tidak diperiksa)
+
+### A. ADMIN-001 (`a877add`, kode opsi C `e565b6b`)
+
+| # | Butir | Hasil | Bukti |
+|---|---|---|---|
+| A1 | Kartu sekelas Super Admin hanya untuk assignment `active` pada tahun ajaran `is_active` di sekolah rombel itu; rombel tahun lama atau sekolah tanpa tahun aktif = 200, `cards: []`, `total` 0, tanpa token berubah dan tanpa audit | Sesuai | `QrCardService.php:53-67` (subkueri `AcademicYear` per `school_id` rombel, `whereIn('academic_year_id', ...)` pada baris assignment yang sama dengan `rombel_id` dan `status`); test `super_admin_rombel_tahun_ajaran_lama_...`, `..._assignment_aktif_di_tahun_lama_dan_baru_...`, `..._sekolah_tanpa_tahun_ajaran_aktif_...` (lulus di sandbox) |
+| A2 | Regenerate Super Admin hanya siswa `active`; `inactive`/`graduated` = 403 `forbidden`; siswa tidak ada = 404; tanpa perubahan data pada penolakan | Sesuai | `QrTokenService.php:44-55`; Matrix #84 dan Business Rules 29, 36; test `super_admin_regenerate_siswa_inactive_graduated_403_...` |
+| A3 | Paritas dengan `qr_pending_count` (ADMIN-003) | Sesuai (pembacaan kode) | Kriteria sama: `students.status = active`, `regenerated_at` NULL atau tanpa baris `qr_tokens`, assignment `active` pada tahun ajaran `is_active` sekolah itu. `PremiumService.php` (cabang 0c97bd2) memakai `LEFT JOIN academic_years ... ay.is_active` dan `ay.id IS NOT NULL`; `QrCardService.php:53-67` memakai kriteria setara. Selisih kecil: ADMIN-003 menyamakan tahun dengan `sca.school_id`, ADMIN-001 dengan `rombel.school_id`; identik selama denormalisasi `sca.school_id = rombels.school_id` terjaga (ditegakkan aplikasi, DB Design 5.9; tidak ada CHECK DB). **Tidak ada test yang membandingkan keduanya pada data yang sama**, dan kedua cabang tidak digabung saat diperiksa |
+| A4 | Aturan Teacher tidak berubah: rombel sekolah lain atau tidak ada = 404 (pesan sama); rombel lain di sekolah yang sama = 403; profil Teacher inactive = 403 | Sesuai | Cabang Teacher `resolveRombel()` tidak ada di diff `feat-qr-001` → `a877add` (hanya cabang Super Admin ditambah di atasnya); pesan 404 identik di `QrCardService.php:141` dan `:156`; cocok dengan Matrix #70. Test `teacher_tidak_berubah_...` hanya menegaskan status (403/404/404), bukan kesamaan pesan |
+| A5 | Efek filter tahun aktif pada jalur Teacher | Sesuai | Rombel Teacher selalu dari tahun aktif (`TeacherScopeService::activeAssignment()` mensyaratkan `academicYear.is_active`), jadi filter baru tidak mengubah hasil Teacher selama `student_class_assignments.academic_year_id` = `rombels.academic_year_id` (dijaga `rombel_mismatch`, Contract bagian 9B). Test Teacher lama lulus |
+| A6 | Tidak ada kebocoran lintas sekolah | Sesuai | Super Admin global menurut DS-03 dan Matrix #70/#84; Headmaster dan Student 403 oleh `role:teacher,super_admin` (`routes/v1/qr-token.php:12,19`), test `headmaster_dan_student_403_...` (kedua endpoint, tanpa perubahan data dan tanpa audit); Teacher tidak bisa ke sekolah lain (A4); respons kartu memuat data sekolah rombel itu saja (`QrCardService.php:105-116`) |
+| A7 | Throttle 5/menit per akun, urutan `jwt` → `role` → throttle khusus, akun lain tidak terpengaruh | Sesuai | `routes/v1/qr-token.php:19`; test `throttle_super_admin_tetap_lima_per_menit_per_akun` |
+| A8 | Audit `qr_regenerate` per siswa setelah commit, aktor = pemanggil | Sesuai | `QrCardService.php:100-103`; test `super_admin_qr_payload_lolos_login_qr_dan_audit_beraktor_super_admin` |
+| A9 | Teks SoT lama "404 identik untuk rombel lain di sekolah yang sama" (DS 2.1 / AC Board) | Tidak diperiksa (teks DS dan Board tidak dibuka); Matrix #70 sudah memuat pemetaan 403/404 yang sama dengan kode | Addendum ADMIN-001 bagian 3 butir 2 meminta teks itu diluruskan |
+
+### B. ADMIN-002b (`7fd0fd8`, kode `d5c4390`)
+
+| # | Butir | Hasil | Bukti |
+|---|---|---|---|
+| B1 | Preview read-only (tidak ada User, Student, QR, assignment, audit; tanpa hash password) | Sesuai | `StudentImportService::preview()` dan `businessFailures()` (`:128-217`) hanya membaca; test `preview_tidak_menjalankan_perintah_tulis_ke_database` (`DB::listen` tanpa INSERT/UPDATE/DELETE/TRUNCATE) lulus di sandbox |
+| B2 | Preview menjalankan aturan commit dan kode galat sama | Sesuai | `enrollmentViolation()` satu sumber (`StudentService.php`, dipakai `store()` dan preview); galat melewati `normalizeErrors()` yang sama (`:144`, `:286`); test `preview_menghasilkan_kesalahan_yang_sama_persis_dengan_commit_teacher_dan_super_admin` lulus. Batas: kegagalan teknis (`unexpected_error`, balapan) tidak mungkin terdeteksi preview; `Student::first()` tanpa urutan di `store()` vs id terkecil di preview hanya berbeda pada NISN ganda lintas sekolah (diakui addendum 6.7) |
+| B3 | NISN kembar dalam file = `duplicate_assignment` pada baris kedua; baris pertama gagal → baris kedua dinilai ulang | Sesuai | `:180-203`; test `nisn_kembar_dalam_file_...` dan `nisn_kembar_yang_baris_pertamanya_gagal_...` |
+| B4 | K1 pada `POST /students`, preview, commit: Teacher bukan rombelnya/tahun tidak aktif = 403; Super Admin rombel tidak ada atau tahun tidak aktif = 422; Headmaster dan Student 403 | Sesuai | `StudentService::createScope()` (`:177-206`) dipanggil `store()`, `assertOwnActiveRombel()` (preview dan commit); Matrix #29 (teks K1); test `k1_*` (3 jalur) lulus. Catatan: untuk Teacher, `rombel_id` yang **tidak ada** = 422 lewat `exists:rombels,id` pada request (`StudentImportPreviewRequest.php:20`, `CreateStudentRequest`, `StudentImportCommitRequest`), sedangkan yang ada tetapi bukan miliknya = 403; ini keputusan N-1 yang sudah final (Contract bagian 9D), bukan temuan |
+| B5 | All-or-nothing dan rollback (Teacher dan Super Admin) | Sesuai | `commit()` `:228-288` (satu transaksi luar, savepoint per baris dari `store()`); test `StudentImportRealTransactionTest` (5, termasuk kegagalan di `TransactionCommitting` dan dua proses bersaing) lulus di sandbox. Belum terbukti di Preview/Supabase dan di Windows (sesuai log cabang) |
+| B6 | Jumlah query preview tidak tumbuh per baris | Sesuai | Tiga kueri massal (`:167-178`); test `jumlah_query_preview_tidak_tumbuh_per_baris` membandingkan 4 vs 60 baris (sama). Test tidak mengunci angka absolut |
+| B7 | Audit `student_create`: hanya Super Admin, setelah commit batch, non-blocking | Sesuai (kode), **tanpa test khusus untuk non-blocking** | Import: `:265-274` (hanya bila `$failed === []` dan role `super_admin`); `POST /students`: `StudentService::store()` `:128-131`; Teacher tidak diaudit; `AuditLogService::record()` menelan exception. Test: audit Super Admin ditulis sesudah commit (`RealTransaction ...:154`), Teacher tanpa audit, ditolak = nol audit. Tidak ada test yang membuat penulisan audit gagal lalu memastikan import tetap sukses |
+| B8 | Status batch hanya milik sendiri; selain itu 404 | Sesuai | `StudentImportController::status()` `:97-103` (`created_by` = user login, `type = student`); test: Super Admin membaca batch sendiri (juga yang `rejected`), Teacher membaca batch Super Admin = 404, Headmaster 403. Arah sebaliknya (Super Admin membaca batch Teacher) tidak diuji; kode simetris |
+| B9 | `ImportService` hanya ditambah; import guru tidak berubah | Sesuai | `git diff e98fc26 7fd0fd8 -- ImportService.php`: 24 baris tambah, 0 hapus (`validate()` publik, `summarize()`) |
+| B10 | Test lama yang diubah pada 002b hanya menambah `rombel_id` pada preview | Sesuai | `git diff 9298798 7fd0fd8` pada `StudentImportTest` dan `SuperAdminStudentCreateImportTest`: hanya penambahan `rombel_id`. (Dua perubahan test tahap pertama, `headmaster_tidak_bisa_akses_...` dan `StudentNisnStaffCollisionTest`, di luar 002b dan sudah tercatat di addendum bagian 4) |
+| B11 | Probe performa dilewati bawaan dan tanpa angka | Sesuai | 2 skipped di sandbox; log dan addendum 6.6 menulis BELUM TERUKUR |
+| B12 | Test lokal hijau (728 passed, 2 skipped) | Tidak diperiksa | Angka dari log pengembang; di sandbox hanya berkas tersebut di atas yang dijalankan |
+
+## Temuan dan dampak
+
+Tidak ada temuan pemblokir. Semua di bawah bersifat catatan; tidak ada perubahan kode yang diminta oleh pemeriksaan ini.
+
+| # | Temuan | Tingkat | Dampak | Keputusan |
+|---|---|---|---|---|
+| T-1 | **Kode 002b masih `MAX_ROWS = 200`** (`ImportService.php:49`; test `preview_menolak_file_lebih_dari_200_baris`). Matrix rev14Des dan handoff mencatat OPEN-02 diputuskan 14 Des 2026: batas **100** (Student dan guru) | Info (kesenjangan terhadap SoT terbaru) | Bukan cacat 002b: pekerjaannya dijadwalkan di FEAT-ADMIN-002c (`deploy/feat-admin-002c`), dan `7fd0fd8` ditulis sebelum keputusan itu. Risikonya hanya bila `7fd0fd8` ter-merge tanpa 002c | Merge 002c bersama 002b (sesuai urutan handoff) |
+| T-2 | Regenerate satuan Super Admin hanya memeriksa `status = active`, **tanpa syarat assignment pada tahun ajaran aktif**; kartu sekelas dan `qr_pending_count` mensyaratkannya | Rendah | Sesuai keputusan 13 Des (Matrix #84: "hanya siswa active"), tetapi asimetris: siswa `active` yang hanya punya assignment di rombel tahun lama atau tanpa assignment dapat dibuatkan kartu satuan, tetapi tidak pernah dihitung pending | Tidak perlu diubah bila asimetri disengaja; **keputusan Anda** bila ingin simetri |
+| T-3 | Regenerate satuan (Teacher dan Super Admin) tidak memakai `FOR UPDATE`; kartu sekelas mengunci baris siswa | Rendah (sudah ada sebelumnya; addendum ADMIN-001 menyebut cabang Teacher "tetap tanpa kunci baris") | Regenerate satuan yang bersamaan dengan kartu sekelas atau regenerate lain dapat saling menimpa token; payload yang kalah menjadi tidak berlaku. Pemulihan: regenerate ulang | Diterima bila ingin; tidak diuji |
+| T-4 | Preview memvalidasi seluruh file lebih dulu, baru memeriksa batas baris (`StudentImportService.php:133-138`); commit menghitung baris dulu (`StudentImportController.php:46-51`) | Rendah | File sampai 4 MB diproses penuh sebelum ditolak 422; tidak ada kebocoran data | Boleh diabaikan atau dirapikan di 002c |
+| T-5 | Perubahan **breaking untuk FE**: `rombel_id` wajib pada preview; commit ditolak = HTTP 200 dengan `committed:false` | Info (sudah dicatat addendum 6.8) | FE import harus mengirim `rombel_id` dan menampilkan `errors[]` saat ditolak; belum ada bukti FE disesuaikan | Waktu pemberitahuan FE: keputusan Anda |
+| T-6 | Beberapa jaminan hanya terbukti di sandbox/pembacaan kode: paritas ADMIN-001 vs `qr_pending_count` pada data yang sama; non-blocking audit `student_create` | Info | Lihat A3 dan B7 | Dapat ditambah sebagai test lintas fitur pada FEAT-INTEG-001 atau FEAT-TEST-001 |
+
+## STATUS EKSEKUSI (jujur)
+
+- **Hasil lokal pengguna untuk catatan ini: belum ada.** Semua angka test di atas berasal dari sandbox (PHP 8.3.6, PostgreSQL 16) dan hanya pembanding. Suite penuh tidak dijalankan di sandbox; gabungan cabang tidak dijalankan.
+- Yang saya **baca**: seluruh kode yang dirujuk pada tabel; yang saya **jalankan**: hanya berkas test yang disebut di bagian "Hasil pengujian".
+- Belum terbukti: probe performa import (tanpa angka), rollback di Preview/Supabase dan Windows, dua commit bersamaan di luar sandbox, paritas ADMIN-001/ADMIN-003 pada gabungan.
+- Pemeriksa bukan pihak independen dari pengembang (peran tunggal). Ini pemeriksaan pembanding, **bukan persetujuan independen**.
+
+## Tabel review silang (diisi pemeriksa)
+
+| Pemeriksa | Tanggal | Butir yang diperiksa | Hasil | Catatan |
+|---|---|---|---|---|
+|  |  |  |  |  |
