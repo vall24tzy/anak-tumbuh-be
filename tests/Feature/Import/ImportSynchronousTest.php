@@ -89,39 +89,39 @@ class ImportSynchronousTest extends TestCase
     // ---------- Teacher: ukuran yang dulu memicu async ----------
 
     /** @test */
-    public function teacher_101_baris_diproses_langsung_di_response_yang_sama(): void
+    public function teacher_90_baris_diproses_langsung_di_response_yang_sama(): void
     {
         $hm = $this->fxHeadmaster($this->fxSchool(), '1001');
 
-        $response = $this->postTeacherImport($hm, $this->makeFile($this->teacherRows(101), ['Nama Lengkap', 'NIP', 'Gender']));
+        $response = $this->postTeacherImport($hm, $this->makeFile($this->teacherRows(90), ['Nama Lengkap', 'NIP', 'Gender']));
 
-        $this->assertSynchronousShape($response, 101);
-        $this->assertSame(101, Teacher::where('nip', '>=', '100000')->count());
+        $this->assertSynchronousShape($response, 90);
+        $this->assertSame(90, Teacher::where('nip', '>=', '100000')->count());
 
         $batch = ImportBatch::findOrFail($response->json('data.batch_id'));
         $this->assertSame('done', $batch->status);
-        $this->assertSame(101, (int) $batch->success);
+        $this->assertSame(90, (int) $batch->success);
     }
 
     /** @test */
-    public function teacher_150_baris_diproses_langsung_dan_nilainya_sama_dengan_status_batch(): void
+    public function teacher_99_baris_diproses_langsung_dan_nilainya_sama_dengan_status_batch(): void
     {
         $hm = $this->fxHeadmaster($this->fxSchool(), '1001');
 
-        $response = $this->postTeacherImport($hm, $this->makeFile($this->teacherRows(150), ['Nama Lengkap', 'NIP', 'Gender']));
-        $this->assertSynchronousShape($response, 150);
+        $response = $this->postTeacherImport($hm, $this->makeFile($this->teacherRows(99), ['Nama Lengkap', 'NIP', 'Gender']));
+        $this->assertSynchronousShape($response, 99);
 
         // Endpoint status (F-32) tetap bisa membaca hasil batch yang sudah selesai.
         $this->apiGet('/api/v1/teachers/import/status/' . $response->json('data.batch_id'), $this->fxToken($hm))
             ->assertStatus(200)
             ->assertJsonPath('data.status', 'done')
-            ->assertJsonPath('data.successful_rows', 150);
+            ->assertJsonPath('data.successful_rows', 99);
     }
 
     /** @test */
     public function teacher_tepat_di_batas_atas_baris_diproses_langsung(): void
     {
-        // Batas atas = ImportService::MAX_ROWS (200). Dulu test ini 500 baris saat batasnya 1.000.
+        // Batas atas = ImportService::MAX_ROWS (100). Dulu test ini 500 baris saat batasnya 1.000.
         $hm = $this->fxHeadmaster($this->fxSchool(), '1001');
         $max = ImportService::MAX_ROWS;
 
@@ -133,17 +133,17 @@ class ImportSynchronousTest extends TestCase
     }
 
     /** @test */
-    public function teacher_di_atas_100_baris_baris_bermasalah_tetap_dilaporkan_di_response_yang_sama(): void
+    public function teacher_di_batas_atas_baris_bermasalah_tetap_dilaporkan_di_response_yang_sama(): void
     {
         $hm = $this->fxHeadmaster($this->fxSchool(), '1001');
-        $rows = $this->teacherRows(120);
+        $rows = $this->teacherRows(100);
         $rows[10][1] = $rows[5][1];     // NIP kembar antar-baris (F-35), baris file 12 vs 7
         $rows[20][2] = 'bukan-gender';  // validasi baris (baris file 22)
 
         $response = $this->postTeacherImport($hm, $this->makeFile($rows, ['Nama Lengkap', 'NIP', 'Gender']))->assertStatus(200);
 
-        $this->assertSame(120, $response->json('data.total_rows'));
-        $this->assertSame(118, $response->json('data.successful_rows'));
+        $this->assertSame(100, $response->json('data.total_rows'));
+        $this->assertSame(98, $response->json('data.successful_rows'));
         $this->assertSame(2, $response->json('data.rejected_rows'));
         $codes = collect($response->json('data.errors'))->pluck('code', 'row')->all();
         $this->assertSame('duplicate_in_file', $codes[12]);
@@ -153,7 +153,7 @@ class ImportSynchronousTest extends TestCase
     // ---------- Student: jalur yang sama ----------
 
     /** @test */
-    public function student_101_baris_diproses_langsung_di_response_yang_sama(): void
+    public function student_100_baris_diproses_langsung_di_response_yang_sama(): void
     {
         $school = $this->fxSchool();
         $rombel = $this->fxRombel($school, $this->fxAcademicYear($school), 'VII-A');
@@ -162,12 +162,12 @@ class ImportSynchronousTest extends TestCase
 
         $response = $this->withHeaders(['Accept' => 'application/json', 'Authorization' => 'Bearer ' . $this->fxToken($teacher)])
             ->post('/api/v1/student-imports/commit', [
-                'file'      => $this->makeFile($this->studentRows(101), ['Nama Lengkap', 'NISN', 'Gender']),
+                'file'      => $this->makeFile($this->studentRows(100), ['Nama Lengkap', 'NISN', 'Gender']),
                 'rombel_id' => $rombel->id,
             ]);
 
-        $this->assertSynchronousShape($response, 101);
-        $this->assertSame(101, Student::where('nisn', 'like', '0051%')->count());
+        $this->assertSynchronousShape($response, 100);
+        $this->assertSame(100, Student::where('nisn', 'like', '0051%')->count());
         $this->assertSame('done', ImportBatch::findOrFail($response->json('data.batch_id'))->status);
     }
 
@@ -176,7 +176,7 @@ class ImportSynchronousTest extends TestCase
     /** @test */
     public function satu_baris_di_atas_batas_tetap_422_dan_tidak_diproses_sama_sekali(): void
     {
-        // Dulu: 1.001 baris saat batasnya 1.000. Sekarang batas turun ke MAX_ROWS (200) karena import sinkron.
+        // Dulu: 1.001 baris saat batasnya 1.000. Sekarang batas turun ke MAX_ROWS (100) karena import sinkron.
         $hm = $this->fxHeadmaster($this->fxSchool(), '1001');
 
         $this->postTeacherImport($hm, $this->makeFile($this->teacherRows(ImportService::MAX_ROWS + 1), ['Nama Lengkap', 'NIP', 'Gender']))

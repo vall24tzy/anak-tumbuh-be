@@ -12,7 +12,7 @@ use Tests\TestCase;
 // DEPLOY-LIMIT-001 (D-29, usulan) - batas ukuran file import xlsx diturunkan dari 5 MB ke 4 MB supaya
 // penolakan 422 dari aplikasi muncul lebih dulu daripada 413 dari platform (batas body Vercel 4,5 MB).
 // Berlaku untuk tiga rule: Student Import preview, Student Import commit, Teacher Import. Foto dan logo (2 MB)
-// tidak berubah. Batas 200 baris (ImportService::MAX_ROWS) tidak berubah.
+// tidak berubah. Batas baris (ImportService::MAX_ROWS) tidak berubah.
 //
 // Diuji di level rule: hanya aturan `max` yang dievaluasi, pada file palsu berukuran tepat 4096 KB (diterima)
 // dan 4097 KB (ditolak). Aturan `mimes:xlsx` sengaja tidak ikut karena file palsu bukan xlsx sungguhan.

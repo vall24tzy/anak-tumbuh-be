@@ -24,13 +24,13 @@ use Tests\TestCase;
 // membuktikan probe berjalan, bukan memenuhi OPEN-02.
 //
 // Cara: RUN_PERF=1 php artisan test --filter=StudentImportPerfProbeTest
-// Keluaran ke STDERR: waktu dan HTTP status preview/commit untuk 200 baris valid dan 200 baris dengan kesalahan.
-// Tidak ada assertion batas waktu: keputusan menurunkan MAX_ROWS ke 100 ada pada Anda setelah angka ada.
+// Keluaran ke STDERR: waktu dan HTTP status preview/commit untuk 100 baris valid dan 100 baris dengan kesalahan.
+// Tidak ada assertion batas waktu: MAX_ROWS sudah diturunkan ke 100 (FEAT-ADMIN-002c).
 class StudentImportPerfProbeTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const ROWS = 200;
+    private const ROWS = 100;
 
     protected function setUp(): void
     {
@@ -43,7 +43,7 @@ class StudentImportPerfProbeTest extends TestCase
         set_time_limit(0);
     }
 
-    public function test_probe_200_baris_valid_preview_dan_commit(): void
+    public function test_probe_100_baris_valid_preview_dan_commit(): void
     {
         [$user, $rombel] = $this->fixture();
         $rows = [];
@@ -52,16 +52,16 @@ class StudentImportPerfProbeTest extends TestCase
         }
 
         $p = $this->ukur(fn () => $this->kirim('preview', $user, $rombel->id, $rows));
-        $this->lapor('preview 200 baris valid', $p);
+        $this->lapor('preview 100 baris valid', $p);
         $this->assertTrue($p['res']->json('data.can_commit'), 'File valid harus can_commit=true');
 
         $c = $this->ukur(fn () => $this->kirim('commit', $user, $rombel->id, $rows));
-        $this->lapor('commit 200 baris valid', $c);
+        $this->lapor('commit 100 baris valid', $c);
         $this->assertTrue($c['res']->json('data.committed'));
         $this->assertSame(self::ROWS, Student::count());
     }
 
-    public function test_probe_200_baris_dengan_kesalahan_preview_dan_commit(): void
+    public function test_probe_100_baris_dengan_kesalahan_preview_dan_commit(): void
     {
         [$user, $rombel] = $this->fixture();
 
@@ -76,11 +76,11 @@ class StudentImportPerfProbeTest extends TestCase
         $sebelum = Student::count();
 
         $p = $this->ukur(fn () => $this->kirim('preview', $user, $rombel->id, $rows));
-        $this->lapor('preview 200 baris, 100 bermasalah', $p);
+        $this->lapor('preview 100 baris, 50 bermasalah', $p);
         $this->assertFalse($p['res']->json('data.can_commit'));
 
         $c = $this->ukur(fn () => $this->kirim('commit', $user, $rombel->id, $rows));
-        $this->lapor('commit 200 baris, 100 bermasalah', $c);
+        $this->lapor('commit 100 baris, 50 bermasalah', $c);
         $this->assertFalse($c['res']->json('data.committed'));
         $this->assertSame($sebelum, Student::count(), 'Ditolak seluruhnya: tidak boleh ada siswa baru');
     }
