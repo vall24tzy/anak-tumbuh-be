@@ -39,13 +39,30 @@ class MeResource extends JsonResource
             'role'   => $this->role,
             'name'   => $profile?->fullname,
             'nip'    => $profile?->nip,
-            'school' => $this->schoolData($profile?->school),
+            // FEAT-SCHOOL-002: hanya staf (Headmaster, Teacher); Student tetap memakai schoolData().
+            'school' => $this->staffSchoolData($profile?->school),
         ];
     }
 
     private function schoolData($school): ?array
     {
         return $school ? ['id' => $school->id, 'name' => $school->name] : null;
+    }
+
+    /**
+     * FEAT-SCHOOL-002 (addendum Auth-Me-School): school milik staf memuat TEPAT empat kunci,
+     * berurutan: id, name, kecamatan, kabupaten. Kunci wilayah tetap ada dengan nilai null bila
+     * belum diisi Super Admin. Sengaja terpisah dari schoolData() (dipakai Student, tidak berubah).
+     * Jangan menambah field lain (premium_until, address, dst.): tidak termasuk kontrak.
+     */
+    private function staffSchoolData($school): ?array
+    {
+        return $school ? [
+            'id'        => $school->id,
+            'name'      => $school->name,
+            'kecamatan' => $school->kecamatan,
+            'kabupaten' => $school->kabupaten,
+        ] : null;
     }
 
     /**
