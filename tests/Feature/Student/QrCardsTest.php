@@ -170,10 +170,11 @@ class QrCardsTest extends TestCase
     {
         $k = $this->kelas(['Ani', 'Budi']);
         $hm = $this->fxHeadmaster($k['school'], '2001');
-        $sa = $this->fxSuperAdmin('sa_qr');
+        // FEAT-ADMIN-001 (DS-03): Super Admin kini BOLEH; dikeluarkan dari daftar larangan ini dan diuji di
+        // SuperAdminQrTest. Asersi Headmaster dan Student tidak berubah.
         $studentUser = $k['students'][0]->user;
 
-        foreach ([$hm, $sa, $studentUser] as $user) {
+        foreach ([$hm, $studentUser] as $user) {
             $this->cards($user, $k['rombel']->id)
                 ->assertStatus(403)
                 ->assertJsonPath('error.code', 'forbidden');

@@ -47,10 +47,18 @@ class QrTokenService
             throw new HttpException(404, 'Siswa tidak ditemukan');
         }
 
-        $assignment = $this->teacherScope->activeAssignment($user);
+        if ($user->role === 'super_admin') {
+            // FEAT-ADMIN-001 (DS-03, keputusan pemilik poin 4): Super Admin global, tetapi hanya untuk siswa berstatus
+            // active; inactive/graduated ditolak (akunnya tidak bisa login, kartu tidak berguna).
+            if ($student->status !== 'active') {
+                throw new HttpException(403, 'Student tidak berstatus active');
+            }
+        } else {
+            $assignment = $this->teacherScope->activeAssignment($user);
 
-        if (!$assignment || !$student->hasActiveAssignmentInRombel($assignment->rombel_id)) {
-            throw new HttpException(403, 'Student ini di luar own active rombel Anda');
+            if (!$assignment || !$student->hasActiveAssignmentInRombel($assignment->rombel_id)) {
+                throw new HttpException(403, 'Student ini di luar own active rombel Anda');
+            }
         }
 
         $qrPayload = $this->issueToken($student);

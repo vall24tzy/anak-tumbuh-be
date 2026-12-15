@@ -2,6 +2,7 @@
 
 namespace App\Services\Student;
 
+use App\Models\AcademicYear;
 use App\Models\Rombel;
 use App\Models\School;
 use App\Models\Student;
@@ -45,14 +46,22 @@ class QrCardService
         $user   = auth('api')->user();
         $rombel = $this->resolveRombel($rombelId);
 
-        // Rombel ini adalah rombel dari assignment Teacher pada Academic Year yang is_active (TeacherScopeService),
-        // jadi assignment siswa 'active' di rombel ini otomatis berada pada Academic Year aktif sekolahnya.
+        // Untuk Teacher, rombel ini adalah rombel dari assignment pada Academic Year yang is_active (TeacherScopeService).
+        // Untuk Super Admin (FEAT-ADMIN-001) rombel bisa dari tahun ajaran lama. Keputusan 13 Des 2026 (opsi C): syarat
+        // addendum FEAT-QR-Cards-School bagian 1.2 butir 2 berlaku untuk semua pemanggil, yaitu assignment `active`
+        // pada Academic Year yang is_active di sekolahnya. Rombel tahun lama: 200 dengan `cards: []`.
         [$cards, $issued, $skipped] = DB::transaction(function () use ($rombel) {
+            $activeYearIds = AcademicYear::query()
+                ->where('school_id', $rombel->school_id)
+                ->where('is_active', true)
+                ->select('id');
+
             $ids = Student::query()
                 ->where('status', 'active')
                 ->whereHas('studentClassAssignments', fn ($q) => $q
                     ->where('rombel_id', $rombel->id)
-                    ->where('status', 'active'))
+                    ->where('status', 'active')
+                    ->whereIn('academic_year_id', $activeYearIds))
                 ->orderBy('id')
                 ->pluck('id')
                 ->all();
@@ -121,7 +130,20 @@ class QrCardService
      */
     protected function resolveRombel(int $rombelId): Rombel
     {
-        $user    = auth('api')->user();
+        $user = auth('api')->user();
+
+        // FEAT-ADMIN-001 (DS-03): Super Admin global; rombel tidak ada: 404. Rombel tahun ajaran lama tetap ditemukan
+        // di sini; syarat Academic Year aktif ditegakkan pada penentuan siswa di issueForRombel() (keputusan 13 Des 2026).
+        if ($user->role === 'super_admin') {
+            $rombel = Rombel::find($rombelId);
+
+            if (!$rombel) {
+                throw new HttpException(404, 'Rombel tidak ditemukan');
+            }
+
+            return $rombel;
+        }
+
         $teacher = $user->teacher()->where('status', 'active')->first();
 
         if (!$teacher) {
