@@ -210,7 +210,7 @@ class StudentListSuperAdminTest extends TestCase
         $this->list('q=' . str_repeat('a', 100))->assertOk();
 
         foreach ([
-            'q=a', 'q=' . str_repeat('a', 101), 'q=', 'q=%20%20', 'q[]=ab',
+            'q=a', 'q=a%FF', 'q=' . str_repeat('a', 101), 'q=', 'q=%20%20', 'q[]=ab',
             'premium=x', 'premium=',
             'school_id=999999', 'school_id=abc', 'school_id=0', 'school_id=',
             'rombel_id=999999', 'rombel_id=abc',

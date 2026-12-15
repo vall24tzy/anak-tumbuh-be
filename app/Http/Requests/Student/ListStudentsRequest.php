@@ -25,7 +25,8 @@ class ListStudentsRequest extends PaginatedListRequest
         return $rules + [
             'school_id' => ['sometimes', 'integer', 'min:1', 'exists:schools,id'],
             'rombel_id' => ['sometimes', 'integer', 'min:1', 'exists:rombels,id'],
-            'q'         => ['sometimes', 'string', 'min:2', 'max:100'],
+            // T-1: byte bukan UTF-8 (mis. q=a%FF) ditolak di sini; tanpa regex ini PostgreSQL menolaknya (500).
+            'q'         => ['sometimes', 'string', 'regex:/\A.*\z/su', 'min:2', 'max:100'],
             'premium'   => ['sometimes', Rule::in(['active', 'inactive'])],
         ];
     }
