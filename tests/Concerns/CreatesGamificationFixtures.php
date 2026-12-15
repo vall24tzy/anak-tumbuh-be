@@ -22,6 +22,12 @@ trait CreatesGamificationFixtures
     {
         $school = School::create(['name' => $name]);
 
+        // FEAT-PREM-002: fitur poin/level/ranking kini hanya untuk Student premium. Sekolah fixture dibuat premium
+        // (tingkat sekolah, jauh di masa depan) supaya semua siswa fixture premium dan ekspektasi lama tidak berubah.
+        // premium_until bukan $fillable, jadi ditulis lewat query langsung. Test non-premium memakai
+        // PremiumTestHelpers (tests/Feature/Premium).
+        School::whereKey($school->id)->update(['premium_until' => '2099-12-31 23:59:59']);
+
         $year = AcademicYear::create([
             'school_id'  => $school->id,
             'name'       => '2026/2027',

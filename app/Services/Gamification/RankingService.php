@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\Rombel;
 use App\Models\StudentClassAssignment;
 use App\Models\Teacher;
+use App\Services\Premium\PremiumResolver;
 use App\Services\School\TeacherScopeService;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,6 +27,11 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 // - Caller tanpa konteks kelas (Teacher tanpa active assignment / Student tanpa
 //   active assignment di tahun aktif) + rombel_id apa pun -> 403 juga (asumsi
 //   tim: tidak ada rombel yang termasuk scope-nya untuk dicocokkan).
+// - FEAT-PREM-002 (DF-13, addendum FEAT-Premium bagian 4): untuk pemanggil STUDENT, ranking HANYA memuat siswa yang
+//   premium pada T (PremiumResolver::wherePremiumInRanking, opsi C: predikat khusus ranking tanpa subquery per
+//   kandidat; wherePremium/EXISTS BUKAN lagi dipakai ranking); definisi rombel/angkatan, urutan, dan pagination tidak berubah;
+//   meta.total menghitung baris yang tampil. Teacher tetap melihat SELURUH siswa. Student non-premium tidak sampai
+//   ke sini (middleware `premium` -> 403 premium_required).
 // - Response per baris: student_id, name, rombel, poin, level (bukan
 //   "gamification_level" — beda nama dari §23, KEPUTUSAN TIM, lihat addendum).
 //   Menampilkan name adalah pengecualian sadar terhadap "no classmates list"
@@ -36,6 +42,7 @@ class RankingService
     public function __construct(
         protected TeacherScopeService $teacherScope,
         protected LevelService $levelService,
+        protected PremiumResolver $premium,
     ) {}
 
     protected function currentUser()
@@ -49,9 +56,9 @@ class RankingService
         $rombelId = isset($params['rombel_id']) ? (int) $params['rombel_id'] : null;
         $academicYearId = isset($params['academic_year_id']) ? (int) $params['academic_year_id'] : null;
 
-        $rombel = $this->resolveOwnRombel($rombelId, $academicYearId);
+        $rombel = $this->resolveOwnRombel($rombelId, $academicYearId, $scope);
 
-        $query = $this->baseQuery();
+        $query = $this->baseQuery($scope);
 
         if ($rombel) {
             $query->where('student_class_assignments.rombel_id', $rombel->id);
@@ -67,9 +74,9 @@ class RankingService
     {
         $academicYearId = isset($params['academic_year_id']) ? (int) $params['academic_year_id'] : null;
 
-        $rombel = $this->resolveOwnRombel(null, $academicYearId);
+        $rombel = $this->resolveOwnRombel(null, $academicYearId, $scope);
 
-        $query = $this->baseQuery();
+        $query = $this->baseQuery($scope);
 
         if ($rombel) {
             $query->where('rombels.school_id', $rombel->school_id)
@@ -87,9 +94,9 @@ class RankingService
      * TEKNIS terakhir supaya pagination deterministik bila poin & nama sama
      * (bukan business rule baru, lihat addendum).
      */
-    protected function baseQuery(): Builder
+    protected function baseQuery(?array $premiumScope = null): Builder
     {
-        return StudentClassAssignment::query()
+        $query = StudentClassAssignment::query()
             ->join('students', 'students.id', '=', 'student_class_assignments.student_id')
             ->join('rombels', 'rombels.id', '=', 'student_class_assignments.rombel_id')
             ->where('student_class_assignments.status', 'active')
@@ -102,6 +109,20 @@ class RankingService
                 'rombels.name as rombel',
                 'students.poin as poin',
             );
+
+        // FEAT-PREM-002: viewer Student hanya melihat siswa premium (nama siswa non-premium tidak pernah tampil).
+        // Opsi C (keputusan Pemilik): predikat khusus ranking tanpa subquery per kandidat. $premiumScope = sekolah Student
+        // dan Academic Year AKTIF sekolah itu (dari resolveOwnRombel). Tanpa scope, Student tidak melihat baris apa pun
+        // (fail-closed).
+        if ($this->currentUser()->role === 'student') {
+            if ($premiumScope === null) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $this->premium->wherePremiumInRanking($query, $premiumScope['school_id'], $premiumScope['academic_year_id']);
+            }
+        }
+
+        return $query;
     }
 
     /**
@@ -137,8 +158,10 @@ class RankingService
      * rombel caller. Rombel null (caller belum/tidak punya konteks kelas)
      * BUKAN alasan melewati langkah (2) atau (4).
      */
-    protected function resolveOwnRombel(?int $rombelId, ?int $academicYearId): ?Rombel
+    protected function resolveOwnRombel(?int $rombelId, ?int $academicYearId, ?array &$scope = null): ?Rombel
     {
+        $scope = null;
+
         $user = $this->currentUser();
 
         $schoolId = match ($user->role) {
@@ -154,6 +177,11 @@ class RankingService
         }
 
         $activeYearId = AcademicYear::where('school_id', $schoolId)->where('is_active', true)->value('id');
+
+        // Untuk predikat premium ranking (opsi C): sekolah pemanggil dan Academic Year aktif sekolah itu.
+        if ($activeYearId !== null) {
+            $scope = ['school_id' => (int) $schoolId, 'academic_year_id' => (int) $activeYearId];
+        }
 
         if ($academicYearId !== null && $academicYearId !== $activeYearId) {
             throw new HttpException(403, 'academic_year_id di luar scope Anda (hanya Academic Year aktif)');

@@ -88,7 +88,12 @@ trait PremiumTestHelpers
     {
         $this->app['auth']->forgetGuards();
 
-        $headers = $user ? ['Authorization' => 'Bearer ' . $this->fxToken($user)] : [];
+        // User dimuat ULANG dari database pada tiap panggilan, seperti request nyata. Instance User yang dipakai
+        // berulang membawa relasi `student` yang sudah ter-cache (mis. dari world()), sehingga `poin` yang diubah lewat
+        // DB atau lewat request lain terbaca basi (0, 35) pada request berikutnya di proses test yang sama.
+        $fresh = $user ? User::query()->findOrFail($user->id) : null;
+
+        $headers = $fresh ? ['Authorization' => 'Bearer ' . $this->fxToken($fresh)] : [];
 
         return $this->json($method, $uri, $body, $headers);
     }

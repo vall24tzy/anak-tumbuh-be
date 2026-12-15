@@ -93,8 +93,10 @@ class DashboardService
                 'submitted' => $submittedToday,
                 'total'     => $totalHabit,
             ],
-            'poin' => $student->poin,
-            'gamification_level' => $this->levels->levelForPoin((int) $student->poin),
+            // FEAT-PREM-002 (DF-11): Student non-premium -> poin dan gamification_level null (key tetap ada). Poin tetap
+            // DIHITUNG di database; hanya tampilan yang dikunci.
+            'poin' => $premium->isPremium ? $student->poin : null,
+            'gamification_level' => $premium->isPremium ? $this->levels->levelForPoin((int) $student->poin) : null,
             // INTEG-ME-001 (Matrix #67, D-08): field baru ditaruh DI AKHIR; urutan field lama tetap.
             // rombel = assignment aktif pada Academic Year aktif ($assignment di atas, resolver
             // yang sama dengan /auth/me); photo = URL endpoint terproteksi (F-06), bukan URL publik.

@@ -10,7 +10,7 @@ use Tests\Concerns\PremiumTestHelpers;
 use Tests\TestCase;
 
 // FEAT-PREM-001 (addendum FEAT-Premium bagian 2 dan 6): field premium pada respons. Selalu di AKHIR objek data;
-// bentuk endpoint lain tidak berubah. `poin` TIDAK disamarkan di sini (FEAT-PREM-002).
+// bentuk endpoint lain tidak berubah. Penyamaran `poin` untuk Student non-premium: PremiumGatingTest (FEAT-PREM-002).
 //
 // STATUS EKSEKUSI: ditulis tanpa menjalankan PHP; jalankan php artisan test lalu laporkan hasilnya.
 
@@ -90,7 +90,7 @@ class PremiumFieldsTest extends TestCase
         $this->assertSame(PremiumResolver::iso($until), $data['premium_until']);
         $this->assertArrayHasKey('poin', $data);
         $this->assertArrayHasKey('gamification_level', $data);
-        $this->assertSame(0, $data['poin'], 'penyamaran poin = FEAT-PREM-002, belum di sini');
+        $this->assertSame(0, $data['poin'], 'siswa premium (tingkat kelas): poin tampil');
     }
 
     // ---------------------------------------------------------------- GET /students (daftar) dan GET /students/{id}

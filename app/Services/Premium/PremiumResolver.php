@@ -5,6 +5,8 @@ namespace App\Services\Premium;
 use App\Models\Student;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -31,13 +33,20 @@ use Illuminate\Support\Facades\DB;
  *
  * Daftar (ranking, GET /students) memakai statusForStudents()/attach(): SATU query untuk banyak siswa, bukan
  * pemanggilan per baris.
+ *
+ * FEAT-PREM-002: aturan yang SAMA punya TIGA bentuk. (1) evaluate(), varian PHP. (2) wherePremium(), varian SQL umum
+ * (EXISTS berkorelasi; tidak lagi dipakai ranking, dipertahankan sebagai padanan SQL umum dan pembanding kesetaraan).
+ * (3) wherePremiumInRanking(), varian SQL KHUSUS RANKING (opsi C) yang dipakai RankingService untuk pemanggil Student.
+ * Kesetaraan dikunci PremiumResolverSqlTest ((2) vs (1)), PremiumRankingPredicateTest dan PremiumBoundaryTest ((3), (2),
+ * (1)); mengubah aturan berarti mengubah ketiganya.
+ * T dibulatkan ke detik penuh (nilai premium_until selalu detik penuh), supaya PHP dan SQL tidak berbeda hasil.
  */
 class PremiumResolver
 {
     /** Waktu acuan T: sekarang, UTC. Ikut Carbon::setTestNow()/travelTo() di test. */
     public function now(): CarbonImmutable
     {
-        return Carbon::now('UTC')->toImmutable();
+        return Carbon::now('UTC')->toImmutable()->setMicrosecond(0);
     }
 
     public function statusForStudent(Student|int $student, ?CarbonInterface $at = null): PremiumStatus
@@ -142,6 +151,109 @@ class PremiumResolver
             isPremium: $effective !== null,
             effectiveUntil: $effective,
             sources: ['student' => $student, 'rombel' => $rombel, 'school' => $school],
+        );
+    }
+
+    /**
+     * Saring $query ke siswa yang PREMIUM pada T (aturan sama dengan evaluate()): students.premium_until aktif, ATAU
+     * schools.premium_until sekolah siswa aktif, ATAU rombels.premium_until dari assignment `active` siswa pada Academic
+     * Year `is_active` di sekolah siswa aktif. "Aktif" = `> T` strict; NULL dan nilai kedaluwarsa tidak dihitung.
+     * Tanpa join tambahan pada $query (EXISTS berkorelasi), jadi tidak menggandakan baris; biayanya mengikuti jumlah siswa
+     * kandidat (satu angkatan), bukan ukuran tabel (lihat catatan di dalam).
+     * CATATAN: RankingService TIDAK memakai method ini sejak opsi C (lihat wherePremiumInRanking()).
+     *
+     * @param EloquentBuilder|QueryBuilder $query     harus sudah memuat tabel siswa (bawaan alias `students`)
+     * @param string                       $studentTable nama/alias tabel siswa pada $query (hanya huruf kecil dan _)
+     */
+    public function wherePremium(EloquentBuilder|QueryBuilder $query, string $studentTable = 'students', ?CarbonInterface $at = null): void
+    {
+        if (!preg_match('/^[a-z_]+$/', $studentTable)) {
+            throw new \InvalidArgumentException('Nama tabel siswa tidak valid');
+        }
+
+        $t = self::toDb($this->moment($at));
+        $s = $studentTable;
+
+        // Klausa sekolah dan kelas memakai EXISTS BERKORELASI (varian yang dipertahankan). Putaran 2 AC (7) mencoba
+        // subquery tak-berkorelasi `IN`: terukur TIDAK lebih cepat (planner memindai seluruh tabel `students` dan
+        // membangun himpunan premium dari seluruh assignment aktif, biayanya mengikuti ukuran tabel), sehingga
+        // Pemilik memutuskan kembali ke EXISTS berkorelasi (keputusan B, 5 Des 2026). Rinci dan angkanya ada di
+        // docs/team-log/FEAT-PREM-002.md; RankingPerformanceProbeTest masih memuat varian subquery sebagai pembanding.
+        // Klausa kelas: rombel dari assignment `active` pada Academic Year aktif SEKOLAH SISWA.
+        $query->whereRaw(
+            "(
+                {$s}.premium_until > CAST(? AS timestamp)
+                OR EXISTS (
+                    SELECT 1 FROM schools sc_prem
+                    WHERE sc_prem.id = {$s}.school_id AND sc_prem.premium_until > CAST(? AS timestamp)
+                )
+                OR EXISTS (
+                    SELECT 1
+                    FROM academic_years ay_prem
+                    JOIN student_class_assignments sca_prem
+                        ON sca_prem.academic_year_id = ay_prem.id
+                       AND sca_prem.student_id = {$s}.id
+                       AND sca_prem.status = 'active'
+                    JOIN rombels r_prem ON r_prem.id = sca_prem.rombel_id
+                    WHERE ay_prem.school_id = {$s}.school_id
+                      AND ay_prem.is_active = true
+                      AND r_prem.premium_until > CAST(? AS timestamp)
+                )
+            )",
+            [$t, $t, $t]
+        );
+    }
+
+    /**
+     * FEAT-PREM-002 opsi C (keputusan Pemilik, 5 Des 2026): padanan SQL KHUSUS RANKING dari aturan premium, tanpa subquery
+     * per kandidat. evaluate() dan wherePremium() TIDAK diubah; method ini menambah satu bentuk lagi dari aturan yang
+     * SAMA dan dikunci test kesetaraan terhadap statusForStudents() (PremiumRankingPredicateTest).
+     *
+     * Premium bila: students.premium_until aktif, ATAU schools.premium_until sekolah siswa aktif (subquery tak-berkorelasi,
+     * dijalankan sekali), ATAU baris INI adalah assignment `active` siswa itu pada Academic Year aktif SEKOLAH SISWA dan
+     * rombels.premium_until baris ini aktif ("aktif" = `> T` strict, T detik penuh, sama dengan wherePremium()).
+     *
+     * Syarat pemakaian (dijamin oleh pemanggil): $query sudah memuat tabel siswa, assignment, dan rombel yang digabung
+     * ({$rombel}.id = {$assignment}.rombel_id; {$assignment}.student_id = {$student}.id); $schoolId = sekolah pemanggil dan
+     * $academicYearId = Academic Year AKTIF sekolah itu (RankingService mengambil keduanya dari resolver yang sama dengan
+     * resolveOwnRombel). Klausa kelas memakai kolom rombel dari baris yang sudah di-join, jadi biayanya tidak bergantung
+     * pada jumlah rombel atau siswa di seluruh tabel. Karena `{$assignment}.status = 'active'` dan
+     * `{$assignment}.academic_year_id = $academicYearId` dicek eksplisit, baris itu adalah satu-satunya assignment aktif siswa
+     * pada tahun ajaran aktif (indeks unik parsial), yaitu persis assignment yang dipakai aturan.
+     */
+    public function wherePremiumInRanking(
+        EloquentBuilder|QueryBuilder $query,
+        int $schoolId,
+        int $academicYearId,
+        string $studentTable = 'students',
+        string $rombelTable = 'rombels',
+        string $assignmentTable = 'student_class_assignments',
+        ?CarbonInterface $at = null,
+    ): void {
+        foreach ([$studentTable, $rombelTable, $assignmentTable] as $name) {
+            if (!preg_match('/^[a-z_]+$/', $name)) {
+                throw new \InvalidArgumentException('Nama tabel tidak valid');
+            }
+        }
+
+        $t = self::toDb($this->moment($at));
+        [$s, $r, $a] = [$studentTable, $rombelTable, $assignmentTable];
+
+        $query->whereRaw(
+            "(
+                {$s}.premium_until > CAST(? AS timestamp)
+                OR {$s}.school_id IN (
+                    SELECT sc_prem.id FROM schools sc_prem
+                    WHERE sc_prem.premium_until > CAST(? AS timestamp)
+                )
+                OR (
+                    {$s}.school_id = ?
+                    AND {$a}.status = 'active'
+                    AND {$a}.academic_year_id = ?
+                    AND {$r}.premium_until > CAST(? AS timestamp)
+                )
+            )",
+            [$t, $t, $schoolId, $academicYearId, $t]
         );
     }
 
