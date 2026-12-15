@@ -103,7 +103,7 @@ class QrCardsTest extends TestCase
 
         $response = $this->cards($k['teacher'], $k['rombel']->id)->assertStatus(200);
 
-        $this->assertSame(['id' => $k['rombel']->id, 'name' => 'VII-A'], $response->json('data.rombel'));
+        $this->assertSame(['id' => $k['rombel']->id, 'name' => 'VII-A', 'grade_level' => 7], $response->json('data.rombel'));
         $this->assertSame(
             ['id' => $k['school']->id, 'name' => 'SDN 1 Contoh', 'kecamatan' => 'Cileunyi', 'kabupaten' => 'Kabupaten Bandung'],
             $response->json('data.school')
@@ -125,6 +125,53 @@ class QrCardsTest extends TestCase
         foreach ($k['students'] as $student) {
             $this->assertNotNull(QrToken::where('student_id', $student->id)->first()->regenerated_at);
         }
+    }
+
+    /** @test */
+    public function data_rombel_memuat_grade_level_integer_sama_dengan_kolom_rombels_feat_qr_002(): void
+    {
+        $k = $this->kelas(['Citra', 'Budi', 'Ani']);
+        $k['rombel']->update(['grade_level' => 5]); // beda dari bawaan fixture (7) supaya asersi membedakan
+
+        $response = $this->cards($k['teacher'], $k['rombel']->id)->assertStatus(200);
+
+        $this->assertSame(['id', 'name', 'grade_level'], array_keys($response->json('data.rombel')));
+        $this->assertSame(5, $response->json('data.rombel.grade_level'), 'integer, bukan string');
+        $this->assertSame(['rombel', 'school', 'cards'], array_keys($response->json('data')));
+        $this->assertSame(['id', 'name', 'kecamatan', 'kabupaten'], array_keys($response->json('data.school')));
+        $this->assertSame(['total' => 3, 'skipped_already_issued' => 0], $response->json('meta'));
+    }
+
+    /** @test */
+    public function grade_level_tidak_menambah_query_rombels_dan_tidak_per_baris_feat_qr_002(): void
+    {
+        $hitungQueryRombels = function (array $k): int {
+            auth()->forgetGuards();
+            $token = $this->fxToken($k['teacher']);
+            auth()->forgetGuards();
+
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->postJson("/api/v1/rombels/{$k['rombel']->id}/qr-cards", [], ['Authorization' => "Bearer {$token}"])->assertStatus(200);
+            $log = DB::getQueryLog();
+            DB::disableQueryLog();
+
+            return count(array_filter($log, function ($q) {
+                $sql = strtolower($q['query']);
+
+                return str_contains($sql, 'from "rombels"') || str_contains($sql, 'join "rombels"');
+            }));
+        };
+
+        $kecil = $this->kelas(['Ani', 'Budi'], '1001', 'SDN Kecil');
+        $besar = $this->kelas(['Ani', 'Budi', 'Citra', 'Dedi', 'Eka'], '2001', 'SDN Besar');
+        $besar['rombel']->update(['grade_level' => 9]);
+
+        $a = $hitungQueryRombels($kecil);
+        $b = $hitungQueryRombels($besar);
+
+        $this->assertSame(1, $a, 'hanya satu query ke rombels (pencarian rombel); grade_level dari model yang sama');
+        $this->assertSame($a, $b, 'jumlah query rombels tidak bergantung pada jumlah siswa atau grade_level');
     }
 
     /** @test */

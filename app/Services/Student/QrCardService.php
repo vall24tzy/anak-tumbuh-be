@@ -106,7 +106,9 @@ class QrCardService
 
         return [
             'data' => [
-                'rombel' => ['id' => $rombel->id, 'name' => $rombel->name],
+                // FEAT-QR-002 (keputusan 14 Des 2026, SoT-Amendment-FEAT-KARTU-02): grade_level dari model rombel yang
+                // sudah dimuat (tanpa query tambahan); FE menyusun label kartu "Kelas {grade_level} · {name}".
+                'rombel' => ['id' => $rombel->id, 'name' => $rombel->name, 'grade_level' => (int) $rombel->grade_level],
                 'school' => [
                     'id'        => $school->id,
                     'name'      => $school->name,
