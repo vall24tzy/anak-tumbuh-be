@@ -98,6 +98,60 @@ class SuperAdminQrTest extends TestCase
     }
 
     /** @test */
+    public function super_admin_data_rombel_memuat_grade_level_sama_dengan_teacher_feat_qr_002(): void
+    {
+        $a = $this->kelas('SDN A', '1001');
+        $b = $this->kelas('SDN B', '2001');
+        $a['rombel']->update(['grade_level' => 5]);
+        $b['rombel']->update(['grade_level' => 6]);
+        $sa = $this->fxSuperAdmin('sa_adm');
+
+        $viaTeacher = $this->cards($a['teacher'], $a['rombel']->id)->assertStatus(200);
+        $viaSa = $this->cards($sa, $b['rombel']->id)->assertStatus(200);
+
+        $this->assertSame(['id', 'name', 'grade_level'], array_keys($viaSa->json('data.rombel')));
+        $this->assertSame(array_keys($viaTeacher->json('data.rombel')), array_keys($viaSa->json('data.rombel')));
+        $this->assertSame(6, $viaSa->json('data.rombel.grade_level'), 'integer, bukan string');
+        $this->assertSame(5, $viaTeacher->json('data.rombel.grade_level'));
+        $this->assertSame(['rombel', 'school', 'cards'], array_keys($viaSa->json('data')));
+        $this->assertSame(['total' => 3, 'skipped_already_issued' => 0], $viaSa->json('meta'));
+    }
+
+    /** @test */
+    public function super_admin_grade_level_tidak_menambah_query_rombels_dan_tidak_per_baris_feat_qr_002(): void
+    {
+        $sa = $this->fxSuperAdmin('sa_adm');
+
+        $hitung = function (array $k) use ($sa): int {
+            auth()->forgetGuards();
+            $token = $this->fxToken($sa);
+            auth()->forgetGuards();
+
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->postJson("/api/v1/rombels/{$k['rombel']->id}/qr-cards", [], ['Authorization' => "Bearer {$token}"])->assertStatus(200);
+            $log = DB::getQueryLog();
+            DB::disableQueryLog();
+
+            return count(array_filter($log, function ($q) {
+                $sql = strtolower($q['query']);
+
+                return str_contains($sql, 'from "rombels"') || str_contains($sql, 'join "rombels"');
+            }));
+        };
+
+        $kecil = $this->kelas('SDN Kecil', '1001', ['Ani', 'Budi']);
+        $besar = $this->kelas('SDN Besar', '2001', ['Ani', 'Budi', 'Citra', 'Dedi', 'Eka']);
+        $besar['rombel']->update(['grade_level' => 9]);
+
+        $a = $hitung($kecil);
+        $b = $hitung($besar);
+
+        $this->assertSame(1, $a, 'hanya satu query ke rombels (Rombel::find); grade_level dari model yang sama');
+        $this->assertSame($a, $b, 'jumlah query rombels tidak bergantung pada jumlah siswa atau grade_level');
+    }
+
+    /** @test */
     public function super_admin_qr_payload_lolos_login_qr_dan_audit_beraktor_super_admin(): void
     {
         $k = $this->kelas('SDN A', '1001', ['Ani', 'Budi']);

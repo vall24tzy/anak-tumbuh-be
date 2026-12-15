@@ -27,7 +27,9 @@ Pemeriksaan rombel mengikuti pola `HabitRecapService::resolveRombel()` (juga dis
 
 ## 3. Respons 200
 
-`data.rombel {id, name}`, `data.school {id, name, kecamatan, kabupaten}` (kedua wilayah `null` bila belum diisi), `data.cards [{student_id, fullname, qr_payload}]` urut `fullname` lalu `id`, tanpa paginasi, `meta {total, skipped_already_issued}`. Tidak ada yang memenuhi syarat: 200 dengan `cards: []`. Header `Cache-Control` memuat `no-store` (dipasang endpoint ini sendiri; Symfony dapat menambah `private`).
+`data.rombel {id, name, grade_level}` (`grade_level` integer, sama dengan `rombels.grade_level`; FEAT-QR-002, 14 Des 2026), `data.school {id, name, kecamatan, kabupaten}` (kedua wilayah `null` bila belum diisi), `data.cards [{student_id, fullname, qr_payload}]` urut `fullname` lalu `id`, tanpa paginasi, `meta {total, skipped_already_issued}`. Tidak ada yang memenuhi syarat: 200 dengan `cards: []`. Header `Cache-Control` memuat `no-store` (dipasang endpoint ini sendiri; Symfony dapat menambah `private`).
+
+**Pembaruan 14 Des 2026 (FEAT-QR-002; keputusan Pemilik, SoT-Amendment-FEAT-KARTU-02).** `data.rombel` kini memuat `grade_level` sesudah `name` (urutan `id`, `name`, `grade_level`) untuk Teacher dan Super Admin; FE menyusun label kartu \"Kelas {grade_level} · {name}\". Nilai diambil dari model rombel yang sudah dimuat: tanpa migrasi, tanpa endpoint baru, tanpa query tambahan (satu query ke `rombels` seperti sebelumnya, tidak bergantung jumlah siswa). Field dan urutan lain (`school`, `cards`, `meta`) tidak berubah. Kartu satuan (`POST /qr-tokens/{student_id}/regenerate`) tidak berubah; FE mengambil `grade_level` dari daftar rombel. Penomoran: pada addendum Contract kartu QR sekelas ini adalah bagian 1.4; pada berkas ini adalah bagian 3.
 
 ## 4. Perilaku penting
 
