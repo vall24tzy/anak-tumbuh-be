@@ -43,6 +43,6 @@ class SchoolController extends Controller
     public function update(UpdateSchoolRequest $request, int $id)
     {
         $school = $this->service->update($id, $request->validated());
-        return $this->successResponse(new SchoolResource($school), 'Nama sekolah berhasil diubah');
+        return $this->successResponse(new SchoolResource($school), 'Data sekolah berhasil diubah');
     }
 }

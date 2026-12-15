@@ -13,6 +13,10 @@ class School extends Model
         'name',
         'address',
         'logo_path',
+        // FEAT-SCHOOL-001: ditulis hanya lewat POST /schools dan PATCH /schools/{id} (Super Admin, allowlist).
+        // `premium_until` (FEAT-PREM-001) TIDAK boleh masuk $fillable.
+        'kecamatan',
+        'kabupaten',
     ];
 
     public function teachers()

@@ -16,6 +16,9 @@ class SchoolResource extends JsonResource
             'logo'           => $this->logo_path ? Storage::disk('public')->url($this->logo_path) : null,
             'teachers_count' => $this->whenCounted('teachers'),
             'students_count' => $this->whenCounted('students'),
+            // FEAT-SCHOOL-001: selalu di AKHIR objek; null bila belum diisi.
+            'kecamatan'      => $this->kecamatan,
+            'kabupaten'      => $this->kabupaten,
         ];
     }
 }
