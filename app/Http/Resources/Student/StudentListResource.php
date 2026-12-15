@@ -28,6 +28,15 @@ class StudentListResource extends StudentResource
         }
 
         // FEAT-PREM-001: field premium paling akhir, sesudah qr_regenerated_at (addendum Premium bagian 2).
-        return [...$data, ...$this->premiumFields()];
+        // FEAT-ADMIN-004: untuk Super Admin premiumFields() juga memuat premium_sources (nilai mentah per tingkat).
+        $data = [...$data, ...$this->premiumFields()];
+
+        // FEAT-ADMIN-004 (K2): `rombel` {id, name, grade_level, academic_year_id} atau null, paling akhir. Hanya ada
+        // bila service memasangnya (Super Admin); role lain tidak pernah menerima kuncinya.
+        if ($this->resource->relationLoaded('activeRombelInfo')) {
+            $data['rombel'] = $this->resource->getRelation('activeRombelInfo');
+        }
+
+        return $data;
     }
 }

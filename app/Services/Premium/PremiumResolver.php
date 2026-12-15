@@ -257,6 +257,40 @@ class PremiumResolver
         );
     }
 
+    /**
+     * FEAT-ADMIN-004 (K2): penyaring daftar siswa menurut status premium EFEKTIF pada waktu T (GET /students, Super Admin).
+     * METODE BARU; aturan di atas TIDAK diubah. Predikat SQL ini adalah padanan evaluate() dan DIKUNCI oleh
+     * PremiumListFilterEquivalenceTest terhadap evaluate() untuk seluruh kombinasi tiga tingkat:
+     *  - "aktif" = kolom TIDAK NULL dan STRICT lebih besar dari T (tepat sama dengan T = tidak aktif);
+     *  - siswa premium bila SALAH SATU aktif: students.premium_until, schools.premium_until (sekolah siswa), atau
+     *    rombels.premium_until dari assignment `active` siswa pada Academic Year yang `is_active` di SEKOLAH SISWA
+     *    (syarat yang sama dengan join statusForStudents(); siswa tanpa assignment aktif hanya dinilai dari dua tingkat lain);
+     *  - `inactive` = negasi predikat itu. Tiap bagian memakai `IS NOT NULL AND` sehingga bernilai boolean (bukan NULL),
+     *    jadi NOT (...) tidak membuang baris yang kolomnya NULL.
+     * Bagian rombel memakai IN berpasangan (id, school_id) yang TIDAK berkorelasi, supaya PostgreSQL menghitungnya
+     * sekali (hashed), bukan sekali per siswa; semua kolom pasangan NOT NULL sehingga negasinya tetap benar.
+     * T diikat dengan pecahan mikrodetik (`Y-m-d H:i:s.u`), sama presisinya dengan perbandingan evaluate().
+     * Query harus memakai tabel `students` tanpa alias. Satu predikat, tanpa query per baris.
+     */
+    public function whereEffectivelyPremium(EloquentBuilder $students, bool $premium, ?CarbonInterface $at = null): EloquentBuilder
+    {
+        $t = $this->moment($at)->format('Y-m-d H:i:s.u');
+
+        $predicate = '('
+            . '(students.premium_until IS NOT NULL AND students.premium_until > ?)'
+            . ' OR EXISTS (SELECT 1 FROM schools AS pf_sc WHERE pf_sc.id = students.school_id'
+            . ' AND pf_sc.premium_until IS NOT NULL AND pf_sc.premium_until > ?)'
+            . ' OR (students.id, students.school_id) IN (SELECT pf_sca.student_id, pf_ay.school_id'
+            . ' FROM student_class_assignments AS pf_sca'
+            . ' JOIN academic_years AS pf_ay ON pf_ay.id = pf_sca.academic_year_id AND pf_ay.is_active = true'
+            . ' JOIN rombels AS pf_r ON pf_r.id = pf_sca.rombel_id'
+            . " WHERE pf_sca.status = 'active'"
+            . ' AND pf_r.premium_until IS NOT NULL AND pf_r.premium_until > ?)'
+            . ')';
+
+        return $students->whereRaw($premium ? $predicate : "NOT {$predicate}", [$t, $t, $t]);
+    }
+
     // --- konversi waktu (satu tempat) -----------------------------------------------------------------------
 
     /** Nilai kolom database (UTC, mis. "2027-01-31 16:59:59" atau dengan pecahan) -> CarbonImmutable UTC. */

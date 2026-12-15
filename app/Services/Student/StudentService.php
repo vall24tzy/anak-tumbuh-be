@@ -82,6 +82,12 @@ class StudentService
             default       => Student::with(['school', 'user'])->whereRaw('1 = 0'),
         };
 
+        // FEAT-ADMIN-004 (K2): filter khusus Super Admin. Role lain: parameter diabaikan (tidak pernah sampai di sini
+        // lewat ListStudentsRequest, dan dijaga lagi oleh pengecekan role).
+        if ($user->role === 'super_admin') {
+            $this->applySuperAdminFilters($query, $params);
+        }
+
         $paginator = $query->orderBy('id')->paginate(
             (int) ($params['per_page'] ?? 20),
             ['*'],
@@ -90,9 +96,88 @@ class StudentService
         );
 
         // FEAT-PREM-001: status premium satu halaman dengan SATU query tambahan (jumlah query tetap, bukan N+1).
-        $this->premium->attach($paginator->getCollection());
+        // FEAT-ADMIN-004: untuk Super Admin, nilai mentah per tingkat (premium_sources) ikut dari query yang SAMA.
+        $isSuperAdmin = $user->role === 'super_admin';
+        $this->premium->attach($paginator->getCollection(), exposeSources: $isSuperAdmin);
+
+        if ($isSuperAdmin) {
+            $this->attachActiveRombels($paginator->getCollection());
+        }
 
         return $paginator;
+    }
+
+    /**
+     * FEAT-ADMIN-004 (K2): filter GET /students untuk Super Admin, digabung dengan AND.
+     *  - school_id : siswa di sekolah itu;
+     *  - rombel_id : siswa dengan assignment `active` di rombel itu (pola yang sama dengan scope Teacher);
+     *  - q         : nama mengandung q (tanpa membedakan huruf besar kecil) ATAU NISN diawali q; karakter khusus LIKE
+     *                (% _ \) di-escape supaya dibaca harfiah;
+     *  - premium   : active|inactive menurut aturan PremiumResolver (satu predikat SQL, dikunci test kesetaraan).
+     */
+    protected function applySuperAdminFilters(Builder $query, array $params): void
+    {
+        if (!empty($params['school_id'])) {
+            $query->where('students.school_id', (int) $params['school_id']);
+        }
+
+        if (!empty($params['rombel_id'])) {
+            $rombelId = (int) $params['rombel_id'];
+            $query->whereHas('activeClassAssignment', fn ($q) => $q->where('rombel_id', $rombelId));
+        }
+
+        if (isset($params['q']) && $params['q'] !== '') {
+            $escaped = addcslashes((string) $params['q'], '%_\\');
+
+            $query->where(function (Builder $w) use ($escaped) {
+                $w->whereRaw('students.fullname ILIKE ?', ['%' . $escaped . '%'])
+                  ->orWhere('students.nisn', 'like', $escaped . '%');
+            });
+        }
+
+        if (isset($params['premium']) && in_array($params['premium'], ['active', 'inactive'], true)) {
+            $this->premium->whereEffectivelyPremium($query, $params['premium'] === 'active');
+        }
+    }
+
+    /**
+     * FEAT-ADMIN-004 (K2): rombel dari assignment `active` pada Academic Year yang `is_active` di SEKOLAH SISWA
+     * (definisi yang sama dengan INTEG-ME-001 dan PremiumResolver), untuk SATU halaman dengan SATU query (tanpa N+1).
+     * Dipasang sebagai relasi `activeRombelInfo` (array atau null). Assignment aktif di tahun ajaran yang tidak aktif
+     * tidak dihitung. Unik per siswa: uq_sca_one_active_per_student_year dan satu tahun ajaran aktif per sekolah.
+     */
+    protected function attachActiveRombels(iterable $students): void
+    {
+        $list = is_array($students) ? $students : iterator_to_array($students, false);
+
+        if ($list === []) {
+            return;
+        }
+
+        $rows = DB::table('student_class_assignments as sca')
+            ->join('students as s', 's.id', '=', 'sca.student_id')
+            ->join('academic_years as ay', function ($join) {
+                $join->on('ay.id', '=', 'sca.academic_year_id')
+                    ->on('ay.school_id', '=', 's.school_id')
+                    ->where('ay.is_active', '=', true);
+            })
+            ->join('rombels as r', 'r.id', '=', 'sca.rombel_id')
+            ->whereIn('sca.student_id', array_map(fn (Student $s) => (int) $s->id, $list))
+            ->where('sca.status', 'active')
+            ->select(['sca.student_id', 'r.id as rombel_id', 'r.name', 'r.grade_level', 'sca.academic_year_id'])
+            ->get()
+            ->keyBy('student_id');
+
+        foreach ($list as $student) {
+            $row = $rows->get($student->id);
+
+            $student->setRelation('activeRombelInfo', $row ? [
+                'id'               => (int) $row->rombel_id,
+                'name'             => $row->name,
+                'grade_level'      => (int) $row->grade_level,
+                'academic_year_id' => (int) $row->academic_year_id,
+            ] : null);
+        }
     }
 
     protected function indexQueryForTeacher($user): Builder

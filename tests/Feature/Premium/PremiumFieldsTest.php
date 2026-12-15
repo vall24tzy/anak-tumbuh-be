@@ -110,8 +110,14 @@ class PremiumFieldsTest extends TestCase
             $this->assertSame($w['student']->id, $row['id'], $role);
             $this->assertTrue($row['is_premium'], $role);
             $this->assertSame(PremiumResolver::iso($until), $row['premium_until'], $role);
-            $this->assertArrayNotHasKey('premium_sources', $row, "{$role}: sources hanya pada detail Super Admin");
-            $this->assertSame(['is_premium', 'premium_until'], $this->lastKeys($row, 2), $role);
+            // FEAT-ADMIN-004: pada DAFTAR, Super Admin kini juga menerima premium_sources dan rombel (paling akhir);
+            // role lain tetap tidak.
+            if ($role === 'sa') {
+                $this->assertSame(['is_premium', 'premium_until', 'premium_sources', 'rombel'], $this->lastKeys($row, 4), $role);
+            } else {
+                $this->assertArrayNotHasKey('premium_sources', $row, "{$role}: sources hanya untuk Super Admin");
+                $this->assertSame(['is_premium', 'premium_until'], $this->lastKeys($row, 2), $role);
+            }
         }
 
         // Teacher: qr_regenerated_at tetap ADA dan field premium SESUDAHNYA.
