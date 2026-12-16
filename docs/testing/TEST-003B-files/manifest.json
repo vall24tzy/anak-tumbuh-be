@@ -1,0 +1,73 @@
+{
+ "run": "161226",
+ "files": {
+  "g_01_valid_3.xlsx": {
+   "baris_data": 3,
+   "catatan": "3 baris valid"
+  },
+  "g_02_satu_per_jenis.xlsx": {
+   "baris_data": 8,
+   "catatan": "baris 2 valid; 3,4 struktural; 5 cross_school_nisn; 6 staf; 7 assignment_conflict; 8 duplicate_assignment (butuh _01 sudah commit); 9 kembar dalam file"
+  },
+  "g_03_banyak_salah.xlsx": {
+   "baris_data": 11,
+   "catatan": "11 baris: 5 valid (baris 2,4,7,10,12), 6 salah (baris 3,5,6,8,9,11)"
+  },
+  "g_04_seratus_valid.xlsx": {
+   "baris_data": 100,
+   "catatan": "tepat 100 baris valid (I16, I17)"
+  },
+  "g_05_seratus_satu.xlsx": {
+   "baris_data": 101,
+   "catatan": "101 baris valid (I17, harus 422)"
+  },
+  "g_06_seratus_satu_salah.xlsx": {
+   "baris_data": 100,
+   "catatan": "100 baris: 99 valid, baris terakhir (nomor 101) bentrok staf (rollback terburuk, I16)"
+  },
+  "g_07_race.xlsx": {
+   "baris_data": 3,
+   "catatan": "3 baris valid untuk I6 (data berubah antara preview dan commit)"
+  },
+  "s_01_valid_3.xlsx": {
+   "baris_data": 3,
+   "catatan": "3 baris valid"
+  },
+  "s_02_satu_per_jenis.xlsx": {
+   "baris_data": 8,
+   "catatan": "baris 2 valid; 3,4 struktural; 5 cross_school_nisn; 6 staf; 7 assignment_conflict; 8 duplicate_assignment (butuh _01 sudah commit); 9 kembar dalam file"
+  },
+  "s_03_banyak_salah.xlsx": {
+   "baris_data": 11,
+   "catatan": "11 baris: 5 valid (baris 2,4,7,10,12), 6 salah (baris 3,5,6,8,9,11)"
+  },
+  "s_04_seratus_valid.xlsx": {
+   "baris_data": 100,
+   "catatan": "tepat 100 baris valid (I16, I17)"
+  },
+  "s_05_seratus_satu.xlsx": {
+   "baris_data": 101,
+   "catatan": "101 baris valid (I17, harus 422)"
+  },
+  "s_06_seratus_satu_salah.xlsx": {
+   "baris_data": 100,
+   "catatan": "100 baris: 99 valid, baris terakhir (nomor 101) bentrok staf (rollback terburuk, I16)"
+  },
+  "s_07_race.xlsx": {
+   "baris_data": 3,
+   "catatan": "3 baris valid untuk I6 (data berubah antara preview dan commit)"
+  },
+  "header_salah.xlsx": {
+   "baris_data": 1,
+   "catatan": "header tanpa 'Nama Lengkap' -> 422 import_header_invalid"
+  },
+  "guru_01_partial.xlsx": {
+   "baris_data": 4,
+   "catatan": "import guru tetap partial: 2 sukses (baris 2,4), 2 ditolak (baris 3,5)"
+  },
+  "guru_02_seratus_satu.xlsx": {
+   "baris_data": 101,
+   "catatan": "101 baris guru -> 422"
+  }
+ }
+}
