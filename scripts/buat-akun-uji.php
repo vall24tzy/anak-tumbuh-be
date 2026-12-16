@@ -6,7 +6,10 @@
  *   AKUN_UJI=ya AKUN_UJI_PASSWORD='...' php scripts/buat-akun-uji.php
  * Koneksi bawaan `pgsql_direct` (session pooler 5432); ganti dengan AKUN_UJI_CONNECTION bila perlu.
  *
- * Aman dijalankan ulang: akun yang sudah ada TIDAK diubah passwordnya; tanggal premium disegarkan (+1 tahun).
+ * Aman dijalankan ulang: akun yang sudah ada TIDAK diubah passwordnya; tanggal premium disegarkan (+1 tahun);
+ * kecamatan dan kabupaten dua sekolah uji disegarkan ke nilai di skrip ini.
+ * AKUN_UJI_RESET_QR=ya menghapus baris qr_tokens tiga siswa rombel "Uji Kartu QR" supaya kartu sekelas dapat
+ * dibuat lagi (kartu sekelas hanya memproses siswa yang belum pernah punya QR).
  * Password tidak pernah ditulis di berkas atau dicetak.
  */
 
@@ -63,6 +66,10 @@ $daftar = [];
 DB::transaction(function () use ($akun, &$daftar) {
     $sekolah = static function (string $nama, ?string $kecamatan, ?string $kabupaten): array {
         $school = School::firstOrCreate(['name' => $nama], ['kecamatan' => $kecamatan, 'kabupaten' => $kabupaten]);
+
+        if ($school->kecamatan !== $kecamatan || $school->kabupaten !== $kabupaten) {
+            $school->update(['kecamatan' => $kecamatan, 'kabupaten' => $kabupaten]);
+        }
         $year = AcademicYear::where('school_id', $school->id)->where('is_active', true)->first()
             ?? AcademicYear::create([
                 'school_id' => $school->id, 'name' => '2026/2027',
@@ -81,17 +88,19 @@ DB::transaction(function () use ($akun, &$daftar) {
         ]);
     };
 
-    [$sekolahA, $tahunA] = $sekolah('SD Uji Akun A', 'Tarogong Kidul', 'Kabupaten Garut');
+    [$sekolahA, $tahunA] = $sekolah('SD Uji Akun A', 'Pangalengan', 'Kabupaten Bandung Barat');
     [$sekolahB, $tahunB] = $sekolah('SD Uji Akun B', null, null);
     $a1 = $rombel($sekolahA, $tahunA, 'Uji Biasa');
     $a2 = $rombel($sekolahA, $tahunA, 'Uji Rombel Premium');
     $b1 = $rombel($sekolahB, $tahunB, 'Uji Sekolah Premium');
+    $a3 = $rombel($sekolahA, $tahunA, 'Uji Kartu QR');
 
     $premium('schools', $sekolahA->id, false);
     $premium('schools', $sekolahB->id, true);
     $premium('rombels', $a1->id, false);
     $premium('rombels', $a2->id, true);
     $premium('rombels', $b1->id, false);
+    $premium('rombels', $a3->id, false);
 
     $akun('uji_superadmin', 'super_admin');
     $daftar[] = ['super_admin', 'uji_superadmin', '-', '-'];
@@ -105,7 +114,7 @@ DB::transaction(function () use ($akun, &$daftar) {
         $daftar[] = ['headmaster', $nip, $school->name, '-'];
     }
 
-    foreach ([['999900000000000011', $a1], ['999900000000000012', $a2], ['999900000000000013', $b1]] as [$nip, $kelas]) {
+    foreach ([['999900000000000011', $a1], ['999900000000000012', $a2], ['999900000000000013', $b1], ['999900000000000014', $a3]] as [$nip, $kelas]) {
         $user = $akun($nip, 'teacher');
         $teacher = Teacher::firstOrCreate(['user_id' => $user->id], [
             'school_id' => $kelas->school_id, 'fullname' => "Guru Uji {$kelas->name}",
@@ -123,7 +132,11 @@ DB::transaction(function () use ($akun, &$daftar) {
         ['9999000002', 'Siswa Tanpa Premium', $a1, false, 'tidak'],
         ['9999000003', 'Siswa Premium Rombel', $a2, false, 'ya (rombel)'],
         ['9999000004', 'Siswa Premium Sekolah', $b1, false, 'ya (sekolah)'],
+        ['9999000011', 'Siswa Kartu QR 1', $a3, false, 'tidak (belum punya QR)'],
+        ['9999000012', 'Siswa Kartu QR 2', $a3, false, 'tidak (belum punya QR)'],
+        ['9999000013', 'Siswa Kartu QR 3', $a3, false, 'tidak (belum punya QR)'],
     ];
+    $siswaKartuQr = [];
 
     foreach ($siswa as [$nisn, $nama, $kelas, $premiumSiswa, $harapan]) {
         $user = $akun($nisn, 'student');
@@ -136,7 +149,17 @@ DB::transaction(function () use ($akun, &$daftar) {
             ['school_id' => $kelas->school_id, 'rombel_id' => $kelas->id],
         );
         $premium('students', $student->id, $premiumSiswa);
+
+        if ($kelas->id === $a3->id) {
+            $siswaKartuQr[] = $student->id;
+        }
         $daftar[] = ['student', $nisn, $kelas->name, $harapan];
+    }
+
+    // Siswa rombel "Uji Kartu QR" belum pernah punya QR (skrip tidak membuat baris qr_tokens).
+    if (getenv('AKUN_UJI_RESET_QR') === 'ya') {
+        DB::table('qr_tokens')->whereIn('student_id', $siswaKartuQr)->delete();
+        echo "QR tiga siswa rombel Uji Kartu QR direset.\n";
     }
 });
 

@@ -37,7 +37,7 @@ Enam migrasi baru, lewat `pgsql_direct` (session pooler 5432): kolom entity `aud
 | `PAYMENT_RETURN_URL` | Preview dan Production | `https://anak-tumbuh-fe.vercel.app/dashboard/student/premium/return` |
 | `PAYMENT_MIN_AMOUNT_IDR` | Preview | `1` |
 | `PAYMENT_ORDER_TTL_MINUTES` | Preview | `1440` |
-| `CORS_ALLOWED_ORIGINS` | Preview | harus memuat `https://anak-tumbuh-fe.vercel.app` |
+| `CORS_ALLOWED_ORIGINS` | Preview | daftar origin FE, persis `skema://host` tanpa wildcard dan tanpa path, dipisah koma. Sudah diketahui: `https://anak-tumbuh-guru.vercel.app`, `https://anak-tumbuh-kepalasekolah.vercel.app`. Aplikasi Siswa dan Super Admin: **diisi Pemilik, tidak ditebak** |
 
 ## 5. Akun uji
 `scripts/buat-akun-uji.php` (password lewat `AKUN_UJI_PASSWORD`, tidak di repo).
@@ -45,12 +45,13 @@ Enam migrasi baru, lewat `pgsql_direct` (session pooler 5432): kolom entity `aud
 | Role | Username | Keterangan | Premium |
 |---|---|---|---|
 | super_admin | `uji_superadmin` | | - |
-| headmaster | `999900000000000001`, `...002` | SD Uji Akun A (kecamatan/kabupaten terisi), B (`null`) | - |
-| teacher | `999900000000000011` s.d. `...013` | rombel Uji Biasa, Uji Rombel Premium, Uji Sekolah Premium | - |
+| headmaster | `999900000000000001`, `...002` | SD Uji Akun A (kecamatan `Pangalengan`, kabupaten `Kabupaten Bandung Barat`), B (keduanya `null`) | - |
+| teacher | `999900000000000011` s.d. `...014` | rombel Uji Biasa, Uji Rombel Premium, Uji Sekolah Premium, Uji Kartu QR | - |
 | student (login NISN) | `9999000001` | Uji Biasa | ya, perorangan |
 | student | `9999000002` | Uji Biasa | tidak |
 | student | `9999000003` | Uji Rombel Premium | ya, rombel |
 | student | `9999000004` | Uji Sekolah Premium (sekolah B) | ya, sekolah |
+| student | `9999000011` s.d. `...013` | Uji Kartu QR (sekolah A); belum pernah punya QR, sehingga kartu sekelas menghasilkan `qr_payload` asli | tidak |
 
 ## 6. Endpoint baru untuk FE (di BE uji)
 - `GET|POST /api/v1/premium/orders`, `GET /api/v1/premium/orders/{id}`
@@ -60,5 +61,7 @@ Enam migrasi baru, lewat `pgsql_direct` (session pooler 5432): kolom entity `aud
 - `POST /api/v1/rombels/{rombel_id}/qr-cards`
 - `GET /api/v1/schools/{school_id}/rombels`
 - `POST /api/v1/webhooks/payment` (dipanggil penyedia, bukan FE)
+
+Guru `999900000000000014` memakai `POST /api/v1/rombels/{rombel_id}/qr-cards` pada rombel Uji Kartu QR. Kartu sekelas hanya memproses siswa yang belum pernah punya QR, jadi panggilan kedua kosong; `AKUN_UJI_RESET_QR=ya php scripts/buat-akun-uji.php` mengembalikan ketiganya ke kondisi belum punya QR. Akun yang sudah ada tidak diubah passwordnya; kecamatan dan kabupaten kedua sekolah uji disegarkan pada tiap run.
 
 Perubahan perilaku yang perlu diketahui FE: batas import 100 baris; preview import Student wajib `rombel_id`; commit Student all-or-nothing; gamifikasi dan ranking Student non-premium 403 `premium_required`; `GET /students` Super Admin punya filter baru. Kontrak rinci: addendum masing-masing task.
