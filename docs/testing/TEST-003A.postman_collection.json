@@ -840,6 +840,41 @@
               }
             }
           ]
+        },
+        {
+          "name": "00.17 Prasyarat: status premium akun uji sesuai skrip",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tok_sa}}"
+              }
+            ],
+            "url": "{{base_url}}/api/v1/students?q=9999000&per_page=100"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = (() => { try { return pm.response.json(); } catch (e) { return {}; } })();",
+                  "pm.test(\"status 200\", function () { pm.response.to.have.status(200); });",
+                  "var by = {}; (j.data || []).forEach(function (s) { by[s.nisn] = s; });",
+                  "var hint = \" | akun uji berubah: jalankan scripts/buat-akun-uji.php lalu ulangi koleksi\";",
+                  "[[\"s_prem_nisn\", true, \"siswa premium perorangan\"], [\"s_non_nisn\", false, \"siswa tanpa premium\"], [\"s_rombel_nisn\", true, \"siswa premium rombel\"], [\"s_school_nisn\", true, \"siswa premium sekolah\"]].forEach(function (c) {",
+                  "  var nisn = pm.variables.get(c[0]);",
+                  "  pm.test(\"prasyarat: \" + c[2] + \" (\" + nisn + \") is_premium = \" + c[1] + hint, function () { pm.expect(by[nisn], \"siswa tidak ditemukan\").to.be.an(\"object\"); pm.expect(by[nisn].is_premium).to.eql(c[1]); });",
+                  "});"
+                ]
+              }
+            }
+          ]
         }
       ]
     },

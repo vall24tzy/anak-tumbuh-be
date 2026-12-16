@@ -1,12 +1,12 @@
 # TEST-003A: koleksi uji API FEAT-TEST-001A (bagian A sampai E)
 
-**Status: DRAF, belum dijalankan terhadap BE uji.** Hasil resmi hanya dari komputer Pemilik; tabel hasil di bawah sengaja kosong. Koleksi: `TEST-003A.postman_collection.json` (234 request). Sumber kasus: `FEAT-TEST-001-draf-kasus-uji.md` bagian A sampai E. Bagian F, G (regresi, cetak dan pindai) tidak termasuk; bagian H sampai L ada di TEST-003B.
+**Status: DRAF, belum dijalankan terhadap BE uji.** Hasil resmi hanya dari komputer Pemilik; tabel hasil di bawah sengaja kosong. Koleksi: `TEST-003A.postman_collection.json` (235 request). Sumber kasus: `FEAT-TEST-001-draf-kasus-uji.md` bagian A sampai E. Bagian F, G (regresi, cetak dan pindai) tidak termasuk; bagian H sampai L ada di TEST-003B.
 
 ## Cakupan
 
 | Bagian | Isi | Request |
 |---|---|---|
-| 00 | Login akun uji dan pencarian id | 00.1 sampai 00.16 |
+| 00 | Login akun uji, pencarian id, dan prasyarat status premium akun uji | 00.1 sampai 00.17 |
 | A | Kartu QR sekelas `POST /rombels/{id}/qr-cards` | A0.x, A1 sampai A15 |
 | B | Kecamatan dan kabupaten sekolah, `/auth/me` staf | B1 sampai B10 |
 | C | Premium tiga tingkat (Super Admin) | C0.x, C1 sampai C8 |
@@ -68,6 +68,15 @@ Urutan wajib: 00, A, B, C, D, E. Folder D dan E memakai dunia uji yang dibangun 
 - **A11 (throttle `qr-cards`) memakai Guru B1 dan batas per menit.** Tunggu minimal 1 menit antar run, dan jangan menjalankan koleksi lain yang memanggil `qr-cards` dengan akun yang sama.
 - **Data baru tiap run, tidak ada API hapus**: 3 sekolah (X1, X2, W), 2 kepala sekolah, 3 guru, 4 rombel, 10 siswa (nama memuat `run_id`). Akun uji tetap tidak diubah (hanya dibaca; kartu QR dibuat pada rombel baru, bukan pada "Uji Kartu QR"). Data uji menumpuk; itu diterima di BE uji.
 - Nama request A sampai E mengikuti ID kasus draf (mis. `A6`, `C5`, `E5.2b`); satu request dapat menutup beberapa ID (mis. `A1 + A10 + A14`).
+- **Request 00.17 memeriksa status premium keempat akun uji** (siswa `...01` premium perorangan, `...02` tanpa premium, `...03` premium rombel, `...04` premium sekolah). Bila gagal, status akun uji sudah berubah (kedaluwarsa atau diubah koleksi/pengguna lain): jalankan `scripts/buat-akun-uji.php` lalu ulangi koleksi; tanpa itu bagian D ikut gagal. Untuk mencari siapa yang mengubah siswa `...01`:
+
+  ```sql
+  SELECT a.id, a.created_at, u.username AS pelaku
+  FROM audit_logs a JOIN users u ON u.id = a.actor_user_id
+  WHERE a.action = 'student_premium_update' AND a.entity_type = 'student'
+    AND a.entity_id = (SELECT id FROM students WHERE nisn = '9999000001')
+  ORDER BY a.id DESC LIMIT 10;
+  ```
 - `run_id` tercetak pada nama test di request 00.1 (`run_id = ...`); dipakai pada kueri SQL di bawah.
 
 ## Pemetaan kasus draf ke request
@@ -131,17 +140,23 @@ Harapan: `school_premium_update` = 4, `rombel_premium_update` = 6; siswa: `Wa Sa
 
 ## Pembanding di sandbox (bukan hasil resmi)
 
-Koleksi dijalankan dengan Newman 6.2.3 terhadap `deploy/feat-integ-001` (510dba9) di server lokal (PHP 8.3.6, PostgreSQL 16) dengan akun uji dari `scripts/buat-akun-uji.php`: 234 request, 448 asersi, 0 gagal, 5 dilewati (kasus di atas), 4 menit 16 detik. Versi sebelum penambahan `run_id` pada nama test dijalankan dua kali berturut-turut tanpa gagal (dapat diulang). Delapan mutasi sengaja pada aplikasi (urutan kartu, kartu terbit dua kali, gerbang premium, kunci `school` siswa, batas 100 karakter, `poin` tidak tersamar, ranking tanpa penyaring premium, tingkat sekolah diabaikan) semuanya membuat koleksi gagal pada kasus yang tepat. Bukan bukti terhadap BE uji.
+Koleksi (234 request pada versi yang dijalankan) dijalankan dengan Newman 6.2.3 terhadap `deploy/feat-integ-001` (510dba9) di server lokal (PHP 8.3.6, PostgreSQL 16) dengan akun uji dari `scripts/buat-akun-uji.php`: 448 asersi, 0 gagal, 5 dilewati, 4 menit 16 detik; versi sebelumnya juga dua kali berturut-turut tanpa gagal (dapat diulang). Delapan mutasi sengaja pada aplikasi (urutan kartu, kartu terbit dua kali, gerbang premium, kunci `school` siswa, batas 100 karakter, `poin` tidak tersamar, ranking tanpa penyaring premium, tingkat sekolah diabaikan) semuanya membuat koleksi gagal pada kasus yang tepat. Request 00.17 (ditambahkan setelah run pertama di BE uji) diuji terpisah pada folder 00: lulus saat akun uji sesuai skrip dan gagal dengan pesan jelas saat `premium_until` siswa `...01` dikosongkan. Bukan bukti terhadap BE uji.
 
 ## Tabel hasil (diisi Pemilik)
 
+Run 1: 17 Des 2026 06.12 WIB, Newman, `https://anaktumbuh-qc2jjmab5-nisrina1.vercel.app`, 4 menit 59,8 detik, rata-rata respons 246 ms. Jumlah asersi sudah termasuk yang dilewati.
+
 | Bagian | Tanggal | Alamat BE uji | Request | Asersi | Gagal | Dilewati | Catatan |
 |---|---|---|---|---|---|---|---|
-| 00, A | | | | | | | |
-| B | | | | | | | |
-| C | | | | | | | |
-| D | | | | | | | |
-| E | | | | | | | |
-| Kueri SQL 1 (A13) | | | | | | | |
-| Kueri SQL 2 (B1, B2) | | | | | | | |
-| Kueri SQL 3 (C6) | | | | | | | |
+| 00, A | 17 Des 2026 | anaktumbuh-qc2jjmab5-nisrina1 | 54 | 106 | 0 | 1 | A13 audit (tidak dapat diuji lewat API) |
+| B | 17 Des 2026 | idem | 35 | 68 | 0 | 2 | B1.3, B2.5 audit |
+| C | 17 Des 2026 | idem | 83 | 153 | 0 | 2 | C4.1, C6 |
+| D | 17 Des 2026 | idem | 42 | 83 | 8 | 0 | 8 gagal pada satu akun: siswa `9999000001` (id 925) `premium_until` null di BE uji, sehingga D1, D2 (rombel dan angkatan), D3.1, D3.5 gagal; siswa premium rombel dan sekolah lulus. Penyebab perubahan belum diketahui; koleksi tidak menyentuh akun itu selain login |
+| E | 17 Des 2026 | idem | 20 | 38 | 0 | 0 | |
+| **Total run 1** | | | **234** | **448** | **8** | **5** | |
+| Run 2 (setelah `scripts/buat-akun-uji.php`) | | | | | | | |
+| Kueri SQL 1 (A13) | | | | | | | belum dijalankan |
+| Kueri SQL 2 (B1, B2) | | | | | | | belum dijalankan |
+| Kueri SQL 3 (C6) | | | | | | | belum dijalankan |
+
+Pengamatan: lima request memakan 4,4 sampai 5,0 detik (00.1 `/up`, 00.8 dan 00.12 login, C0.15 login, A12.3 login QR); sisanya jauh di bawah satu detik. Penyebabnya belum diselidiki (kemungkinan awal dingin fungsi Vercel).
