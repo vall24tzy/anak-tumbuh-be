@@ -32,6 +32,7 @@ Tiap mutasi diterapkan ke kode aplikasi, test dijalankan, lalu berkas dikembalik
 | M7 | Teacher ikut diaudit pada `POST /students` | `StudentService.php` | 1 gagal: Teacher tanpa audit |
 | M8 | Teacher ikut diaudit pada import commit | `StudentImportService.php` | 1 gagal: Teacher tanpa audit |
 | M9 | Audit import ditulis di dalam transaksi batch per baris (audit sesudah commit tetap ada, sehingga ganda) | `StudentImportService.php` | 4 gagal: non-blocking import, Teacher, setelah commit, import ditolak |
+| M10 | `POST /students`: audit dipindah ke dalam transaksi pembuatan (audit sesudah commit dimatikan). Ditambahkan saat pemeriksaan pembanding 16 Des 2026 | `StudentService.php` | 4 gagal, termasuk `super admin post students audit ditulis setelah siswa tersimpan...`; tiga lainnya gagal karena import juga memakai `store()` |
 
 Batas: mutasi dipilih penulis test; tidak ada alat mutation testing otomatis. Mutasi hanya membuktikan test menangkap regresi tertentu, bukan semua regresi.
 
@@ -41,6 +42,16 @@ Tidak ada temuan baru pada kode aplikasi. Satu catatan proses: pemeriksaan statu
 
 ## 5. Tabel review silang (diisi pemeriksa)
 
+**Sifat:** pemeriksaan pembanding oleh Claude (akun BE-3), **akun yang sama dengan penulis test ini**. Bukan review independen. Dikerjakan 16 Des 2026 dengan membaca ulang commit `d735944` dan menjalankan satu mutasi tambahan (M10) di sandbox.
+
 | Pemeriksa | Tanggal | Butir yang diperiksa | Hasil | Catatan |
 |---|---|---|---|---|
-|  |  |  |  |  |
+| Claude (pembanding) | 16 Des 2026 | Cakupan perubahan: hanya berkas test dan docs baru, tanpa kode aplikasi dan tanpa mengubah test lama | Sesuai | `git diff 510dba9 d735944 --stat`: 4 berkas, 567 baris ditambah, 0 dihapus; tidak ada berkas di `app/`, `routes/`, `config/`, `database/` |
+| Claude (pembanding) | 16 Des 2026 | Kriteria paritas pada test sama dengan aturan SoT (DS-06, keputusan 13 Des opsi C, addendum QR-Cards-School 1.2): siswa `active`, token belum terbit atau tanpa baris, assignment `active`, tahun ajaran `is_active` | Sesuai | `QrPendingParityTest.php`: enam skenario; bandingkan `qr_pending_count` dengan `meta.total` dan isi `cards`, bukan hanya jumlah |
+| Claude (pembanding) | 16 Des 2026 | Test paritas menangkap regresi | Sesuai | M1 sampai M5 tertangkap (bagian 3). Percobaan pertama M5 tidak berdampak karena pemeriksaan `active` berlapis dua, sudah dicatat |
+| Claude (pembanding) | 16 Des 2026 | Audit non-blocking dan Teacher tanpa audit | Sesuai | M6, M7, M8 tertangkap; test mencatat upaya penulisan, bukan hanya jumlah baris |
+| Claude (pembanding) | 16 Des 2026 | Audit ditulis sesudah commit: import | Sesuai | M9 tertangkap |
+| Claude (pembanding) | 16 Des 2026 | Audit ditulis sesudah commit: `POST /students` | Sesuai (setelah mutasi tambahan) | **Celah ditemukan pada pemeriksaan:** test ke-6 ada, tetapi tidak ada mutasi yang membuktikannya menangkap audit di dalam transaksi. M10 dijalankan dan tertangkap (4 gagal) |
+| Claude (pembanding) | 16 Des 2026 | Listener test tidak bocor ke test lain | Sesuai (hasil Pemilik) | `tearDown` memanggil `AuditLog::flushEventListeners()`; suite penuh lokal Pemilik 1052 passed, 4 skipped, 0 gagal. Angka itu dari Pemilik, tidak saya jalankan ulang |
+| Claude (pembanding) | 16 Des 2026 | Kasus yang tidak dicakup | Catatan | (1) `qr_pending_count` dihitung per halaman daftar rombel (agregat memakai id halaman); tidak ada test dengan lebih dari 20 rombel. (2) Dua penerbitan serentak pada rombel yang sama tidak diuji di sini (ditutup test lama `QrCardsTest`/`StudentImportRealTransactionTest` untuk sebagian). (3) Paritas pada Preview/Supabase dan di luar pembungkus `RefreshDatabase` tidak diuji; pembanding kedalaman transaksi memakai nilai dasar, bukan angka 0 |
+| Claude (pembanding) | 16 Des 2026 | Independensi | Tidak independen | Penulis dan pemeriksa sama. Review oleh pihak lain tetap terbuka bila Pemilik menginginkannya |
