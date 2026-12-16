@@ -33,6 +33,16 @@ return [
     'webhook_max_body_bytes'      => 65536,
     'webhook_throttle_per_minute' => 120,
 
+    // FEAT-PAY-004 (adapter Midtrans). Semua kunci HANYA dari env/secret. Sejak 28 Okt 2026 Midtrans memisahkan Server Key
+    // (memanggil API) dari Signature Secret Key (memeriksa signature_key webhook). `signature_key_previous` opsional,
+    // hanya diisi selama rotasi kunci tanda tangan (kunci lama dan baru diterima bersamaan).
+    'midtrans' => [
+        'environment'            => env('MIDTRANS_ENVIRONMENT', 'sandbox'), // sandbox | production
+        'server_key'             => env('MIDTRANS_SERVER_KEY'),
+        'signature_key'          => env('MIDTRANS_SIGNATURE_KEY'),
+        'signature_key_previous' => env('MIDTRANS_SIGNATURE_KEY_PREVIOUS'),
+    ],
+
     'fake' => [
         'enabled'        => filter_var(env('PAYMENT_FAKE_ENABLED', false), FILTER_VALIDATE_BOOLEAN),
         'webhook_secret' => env('PAYMENT_FAKE_WEBHOOK_SECRET'),
