@@ -1,6 +1,6 @@
 # FEAT-INTEG-001 — Log
 
-**Status:** merge lokal, perbaikan test, T-1, skrip akun uji, migrasi/seeder/akun uji di BE uji, deploy Preview, dan smoke test (`4/4` lulus) sudah dijalankan; **belum DONE** (CORS untuk aplikasi Siswa dan Super Admin menunggu daftar origin, alias FE ke BE uji belum terkonfirmasi, serta belum ada verifikasi login dari FE/CORS/Vercel Authentication, waktu respons import 100 baris, dan `qr-cards` / TEST-001). **PIC:** pengembang backend tunggal (akun BE-1) · **Tanggal:** 15 Des 2026.
+**Status:** sisi BE selesai dijalankan di BE uji (15 Des 2026): merge, test lokal, migrasi, deploy Preview, CORS empat aplikasi FE, akun uji, dan smoke test (`4/4`). Tersisa di sisi FE: konfirmasi alias dan login dari FE ke BE uji. Waktu respons dan hal lain di luar task ini ada di FEAT-TEST-001. **PIC:** pengembang backend tunggal (akun BE-1) · **Tanggal:** 15 Des 2026.
 
 Urutan merge, konflik, dan perubahan: `docs/addendum/FEAT-INTEG-001.md`.
 
@@ -25,9 +25,9 @@ Pembanding sandbox saja (PHP 8.3.6, PostgreSQL 16):
 | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Suite penuh lokal                 | 1040 passed, 4 skipped, 0 failed (7318 assertions, 429.06s)                                                                                                           |
 | Migrasi 6 berkas dan seeder paket | Migrasi berhasil (total 30, pending 0 via pooler 5432); `PremiumPlanSeeder` berhasil (2 paket Premium)                                                                |
-| URL BE uji                        | `https://anaktumbuh-ju7mwj5gk-nisrina1.vercel.app` (deploy manual CLI `npx vercel deploy` tanpa `--prod`; GitHub belum terhubung)                                     |
-| Smoke test                        | `PASS=4 FAIL=0` (`uji_superadmin`: `GET /up = 200`, `login staff = 200 + access_token`, `GET /auth/me = 200` `role super_admin`, `GET /schools = 200` `meta.total=8`) |
-| Akun uji dibuat                   | Berhasil via host pooler Supabase: 10 akun (1 Super Admin, 2 Headmaster, 3 Teacher, 4 siswa; 3 tingkat Premium + 1 siswa non-premium)                                 |
+| URL BE uji | `https://anaktumbuh-qc2jjmab5-nisrina1.vercel.app` (deploy ulang setelah CORS; sebelumnya `https://anaktumbuh-ju7mwj5gk-nisrina1.vercel.app`; CLI `npx vercel deploy` tanpa `--prod`, GitHub belum terhubung) |
+| Smoke test | `PASS=4 FAIL=0` pada URL terbaru (`uji_superadmin`: `GET /up = 200`, login staf 200 + token, `GET /auth/me = 200` `super_admin`, `GET /schools = 200` `meta.total=8`) |
+| Akun uji dibuat | Diperbarui via pooler Supabase: 14 akun (1 Super Admin, 2 Headmaster, 4 Teacher, 7 siswa; termasuk rombel Uji Kartu QR dengan 3 siswa belum punya QR); sekolah A `Pangalengan` / `Kabupaten Bandung Barat`, sekolah B keduanya `null` |
 
 ## Tabel review (pemeriksaan pembanding; bukan review independen)
 
@@ -41,8 +41,9 @@ Pembanding sandbox saja (PHP 8.3.6, PostgreSQL 16):
 
 ## Sisa sebelum DONE
 
-1. `CORS_ALLOWED_ORIGINS` di BE uji diisi daftar origin FE (Guru, Kepala Sekolah, Siswa, Super Admin); dua alamat pertama sudah diketahui, dua lainnya dari Pemilik.
-2. Alias atau URL BE uji yang dipakai FE dikonfirmasi (deploy manual lewat CLI; GitHub belum terhubung ke project Vercel).
-3. Login dari FE ke BE uji diuji (CORS, Vercel Authentication).
-4. Alamat `PAYMENT_RETURN_URL` sementara dipastikan sesuai aplikasi Siswa.
-5. T-6 (paritas `qr_pending_count` dan audit `student_create` non-blocking) dikerjakan di FEAT-TEST-001.
+Selesai: `CORS_ALLOWED_ORIGINS` Preview berisi Guru, Kepala Sekolah, Siswa (`anak-tumbuh-fe`), dan Super Admin (`anak-tumbuh-superadmin`); alamat `PAYMENT_RETURN_URL` sementara memakai aplikasi Siswa yang sama.
+
+1. FE mengonfirmasi alias atau URL BE uji terbaru (dikerjakan tim FE; tidak dapat diperiksa dari akun ini).
+2. Login dari tiap aplikasi FE ke BE uji diuji. Smoke test memakai `curl` tanpa header `Origin`, jadi preflight CORS belum terbukti.
+3. Nilai variabel Preview/Production di dashboard Vercel (terutama `PAYMENT_FAKE_ENABLED` tidak ada di Production) diperiksa Pemilik.
+4. T-6 (paritas `qr_pending_count` dan audit `student_create` non-blocking) dikerjakan di FEAT-TEST-001.
