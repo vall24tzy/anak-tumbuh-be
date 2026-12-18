@@ -108,16 +108,35 @@ Catatan atas jawaban 14: perilaku saat cek status gagal sudah sesuai (layanan PA
 - Nominal minimum Midtrans (`PAYMENT_MIN_AMOUNT_IDR`) setelah diverifikasi.
 - Metode dan harga final (OPEN-03) dan syarat Production (FEAT-LEGAL-001).
 
-## Tabel review silang (pemeriksaan pembanding oleh Claude; belum dikerjakan, dikosongkan untuk pemeriksa)
+## Tabel review silang (pemeriksaan pembanding oleh Claude, 18 Des 2026)
 
-| # | Pemeriksaan | Hasil |
-|---|---|---|
-| 1 | Tidak ada kunci, token, atau payload sensitif di repo, log, pesan galat, atau `.env.example` |  |
-| 2 | Tanda tangan dihitung dari string mentah; Signature Secret Key terpisah dari Server Key; rotasi lama+baru |  |
-| 3 | Status mapping sesuai lampiran bagian 5; ragu = `pending` |  |
-| 4 | 404 / "Payment not found" pada cek status = `pending`; host Snap dan host API berbeda |  |
-| 5 | `expiry` selaras `expires_at` (5 menit sampai 7 hari); `expired` tidak menunggu webhook |  |
-| 6 | Klasifikasi `GatewayRejected` / `GatewayUnavailable` sesuai komentar interface |  |
-| 7 | Tidak ada perubahan pada logika pesanan, webhook, premium, QR, import, migrasi, composer |  |
-| 8 | `FakeGateway` dan aturan T-2b tidak berubah |  |
-| 9 | Test lokal hijau |  |
+**Catatan jujur:** pemeriksa adalah Claude yang juga menulis adapter ini, jadi ini pandangan kedua oleh penulis yang sama, BUKAN review independen dan BUKAN validasi lokal. Dasar: `deploy/feat-integ-001` @ `78b1519` (memuat `df659a9` dan `b829474`). Dikerjakan dengan membaca kode dan menjalankan test di sandbox (pembanding, PHP 8.3.6, PostgreSQL 16): `MidtransGateway`, `FakeGatewayContractTest`, `PaymentWebhookTest` = 94 passed (384 assertions). Nomor baris mengacu ke `78b1519`.
+
+| # | Pemeriksaan | Hasil | Bukti |
+|---|---|---|---|
+| 1 | Tidak ada kunci, token, atau payload sensitif di repo, log, pesan galat, `.env.example` | **Sesuai** | `git diff 510dba9..feat-pay-004` (tanpa `tests/`) tidak memuat nilai kunci; `.env.example:147-150` hanya nama variabel (kosong). Log adapter hanya memuat `order_id` dan kode HTTP (`MidtransGateway.php:94,106,195,208,293`); log layanan webhook hanya kode gateway dan id pesanan (`PaymentWebhookService.php:74,78,179,191`). Nilai kunci pada test adalah string uji (`SB-Mid-server-UJI`, `SIG-UJI`), dan test kebocoran `galat_dan_log_tidak_membocorkan...` ada |
+| 2 | Tanda tangan dari string mentah; Signature Secret Key terpisah dari Server Key; rotasi lama+baru | **Sesuai** (rumus belum terbukti terhadap Midtrans, lihat P-1) | `MidtransGateway.php:120` (kunci dari `signature_key` dan `signature_key_previous`, bukan `server_key`), `:153` (`hash_equals`, semua kunci dicoba), `gross_amount` bukan string ditolak. Test: `webhook_ditandatangani_server_key_ditolak...`, `webhook_rotasi_kunci...`, `webhook_gross_amount_dihitung_dari_string_mentah...` |
+| 3 | Pemetaan status sesuai lampiran bagian 5; ragu = `pending` | **Sesuai** | `:249-270` (settlement dan capture; `capture` wajib `fraud_status` accept `:262`; `deny`/`cancel`/`failure` = failed; `expire` = expired; sisanya pending). Test `statusMatrix` 17 kasus dan mutasi (2 gagal) |
+| 4 | 404 / "Payment not found" pada cek status = `pending`; host Snap dan host API berbeda | **Sesuai** (bentuk respons sandbox belum terbukti) | `:203` (HTTP 404) dan `:222` (`status_code` 404 atau pesan "payment not found" di body); host `SNAP_HOSTS` dan `API_HOSTS` terpisah. Test `inquire_belum_ada_transaksi_404...` (5 varian) dan `inquire_settlement_paid...` |
+| 5 | `expiry` selaras `expires_at` (5 menit sampai 7 hari); `expired` tidak menunggu webhook | **Sesuai** (penerimaan `expiry` tanpa `start_time` belum terbukti, lihat P-5) | `:303-308` (menit tersisa, dibulatkan ke atas, dijepit 5 sampai 10080). Status `expired` ditetapkan BE lewat UPDATE bersyarat `PremiumOrderService.php:317` dan ditampilkan `expired` oleh `PremiumOrderResource.php:12` walau belum ditandai. Test `expiry_diselaraskan...` |
+| 6 | Klasifikasi `GatewayRejected` / `GatewayUnavailable` | **Sesuai** | `:296` (401, 403, 408, 429, 5xx, di luar 4xx = sementara) dan `:300` (4xx lain = permanen); `order_id` terlarang ditolak tanpa jaringan `:71`. Test `create_transaction_klasifikasi...`, `order_id_terlarang...`, dan alur `penolakan_permanen_penyedia_422...`, `galat_penyedia_saat_buat_pesanan_502...` |
+| 7 | Tidak ada perubahan pada logika pesanan, webhook, premium, QR, import, migrasi, composer | **Sesuai** | `git diff --stat 510dba9 78b1519` pada `FakeGateway.php`, `PaymentWebhookService.php`, `PremiumOrderService.php`, `PremiumActivationService.php`, `database`, `composer.json`, `composer.lock` = kosong. PAY-004 menyentuh 9 berkas: `.env.example`, adapter, `PaymentGatewayManager`, `config/payment.php`, 2 test, addendum, team log, dan `docs/ops/vercel-deploy.md` (perluasan disetujui Pemilik 16 Des) |
+| 8 | `FakeGateway` dan aturan T-2b tidak berubah | **Sesuai** | `FakeGateway.php` tidak ada di diff 510dba9..78b1519; `manager_fake_tetap...` dan `FakeGatewayContractTest` lulus |
+| 9 | Test lokal hijau | **Sesuai** (laporan Pemilik, bukan hasil pemeriksa) | Lokal Pemilik pada `78b1519`: 1106 lulus, 4 dilewati, 0 gagal (7615 assertions); 54 test Midtrans lulus sebelum merge |
+
+## Temuan (tidak diperbaiki, sesuai batas tugas)
+
+Tidak ada temuan pemblokir.
+
+| ID | Keparahan | Temuan | Saran (keputusan Anda) |
+|---|---|---|---|
+| P-1 | Informasi, penting | Test tanda tangan menghitung `SHA512(order_id + status_code + gross_amount + kunci)` dengan rumus yang sama dengan adapter (rumus itu dari lampiran bagian 2). Test lulus membuktikan adapter konsisten dengan lampiran, BUKAN bahwa Midtrans memakai rumus itu atau bahwa Signature Secret Key yang disalin benar | Satu-satunya bukti adalah webhook sandbox sungguhan (AC 3 FEAT-PAY-003). Jangan menganggap PAY-004 terbukti sebelum itu |
+| P-2 | Rendah | `inquire()` yang menjawab paid dengan `gross_amount` hilang atau pecahan mengembalikan `amountIdr` null; layanan webhook menjawab 503 setiap kiriman ulang (premium tidak pernah aktif, tidak ada uang salah masuk). Tidak terjadi untuk pesanan bernominal bulat | Cukup dipantau di uji sandbox; bila terlihat, jadikan penolakan permanen (perubahan kode, butuh persetujuan) |
+| P-3 | Rendah | Idempotensi `createTransaction` per `gatewayOrderId` bergantung pada penyedia (respons untuk `order_id` ganda belum diketahui): bila jawaban pertama hilang, pemanggilan ulang bisa menjadikan pesanan `failed` (`gateway_rejected`) dan siswa harus membuat pesanan baru. Sudah dicatat di addendum bagian 5 | Verifikasi di sandbox (jawaban 9) |
+| P-4 | Informasi | Tanda tangan tidak valid dijawab 401, dan Midtrans mengirim ulang sampai 5 kali (lampiran bagian 2). Bila `MIDTRANS_SIGNATURE_KEY` salah diisi di BE uji, semua notifikasi sah ditolak sampai kunci diperbaiki | Cek pertama bila webhook sandbox gagal: log `payment webhook: invalid signature` (tanpa isi) |
+| P-5 | Sedang bagi uji sandbox | `expiry` dikirim tanpa `start_time`; apakah diterima belum terbukti (jawaban 7). Bila Midtrans menjawab 400, setiap pesanan menjadi `failed` (`gateway_rejected`, 422) | Terlihat pada transaksi sandbox pertama, bukan diam-diam. Cadangan dari jawaban 7: kirim `start_time` = waktu pembuatan, format `YYYY-MM-DD HH:MM:SS +0700` (perubahan kode kecil, butuh persetujuan) |
+| P-6 | Informasi | Throttle webhook per IP (120/menit) benar hanya bila `TRUSTED_PROXIES` benar di Vercel (sama dengan T-5 REVIEW-002) | Periksa saat uji sandbox |
+
+## Belum diperiksa
+
+Perilaku Midtrans sungguhan (semua butir "PERLU DIVERIFIKASI" di atas), latensi webhook `paid`, dan nilai variabel Vercel. Hasil lokal Pemilik untuk pemeriksaan ini tidak berlaku (tidak ada kode atau test yang diubah).
