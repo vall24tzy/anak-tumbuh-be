@@ -99,9 +99,13 @@ Kolom "Nilai yang dimaksud" memuat pilihan nilai, bukan nilai rahasia. Rahasia h
 | `LOG_LEVEL` | opsional | mis. `warning` |
 | `LOG_STACK`, `LOG_DAILY_DAYS`, `LOG_DEPRECATIONS_CHANNEL` | tidak | hanya relevan untuk channel stack/daily |
 | `SEED_SUPER_ADMIN_PASSWORD` | **hanya langkah seed** | password awal Super Admin (rahasia; dibaca `config/app.php` dan `DatabaseSeeder`) |
-| `PAYMENT_GATEWAY` | fitur pembayaran | kode penyedia aktif: `fake` (uji) atau kode adapter nyata (FEAT-PAY-004, belum ada). **Production tidak boleh `fake`** (FEAT-PAY-001) |
+| `PAYMENT_GATEWAY` | fitur pembayaran | kode penyedia aktif: `fake` (uji) atau `midtrans` (FEAT-PAY-004). **Production tidak boleh `fake`** (FEAT-PAY-001) |
 | `PAYMENT_FAKE_ENABLED` | hanya Preview | `true` hanya pada scope **Preview**; **jangan diisi di Production**. `fake` hanya dilayani bila `PAYMENT_GATEWAY=fake` DAN flag ini `true` DAN `PAYMENT_FAKE_WEBHOOK_SECRET` terisi; selain itu 503 `fake_disabled`. Sengaja tidak ada di `.env.example` |
 | `PAYMENT_FAKE_WEBHOOK_SECRET` | hanya Preview | rahasia HMAC webhook `fake` (rahasia; kosong = semua event ditolak) |
+| `MIDTRANS_ENVIRONMENT` | bila `PAYMENT_GATEWAY=midtrans` | `sandbox` (bawaan) atau `production`; nilai lain = 503 `gateway_not_configured`. Sandbox untuk BE uji, production hanya setelah FEAT-LEGAL-001 |
+| `MIDTRANS_SERVER_KEY` | bila `PAYMENT_GATEWAY=midtrans` | Server Key Midtrans, hanya untuk memanggil API (rahasia; per lingkungan, jangan campur sandbox dan production). Izin minimal: Snap Checkout Write dan baca status |
+| `MIDTRANS_SIGNATURE_KEY` | bila `PAYMENT_GATEWAY=midtrans` | Signature Secret Key Midtrans (rahasia), TERPISAH dari Server Key; hanya untuk memeriksa tanda tangan webhook. Kosong = Midtrans tidak dilayani |
+| `MIDTRANS_SIGNATURE_KEY_PREVIOUS` | tidak | hanya selama rotasi Signature Secret Key: kunci lama diterima bersama yang baru; kosongkan setelah rotasi selesai |
 | `PAYMENT_ORDER_TTL_MINUTES` | tidak | masa berlaku pesanan `pending` dalam menit; nilai awal `1440` (24 jam) |
 | `PAYMENT_MIN_AMOUNT_IDR` | tidak | batas minimum nominal transaksi (rupiah), diperiksa saat transaksi dibuat; nilai awal `1` (tidak membatasi). Isi dengan batas penyedia nyata saat FEAT-PAY-004 |
 | `PAYMENT_RETURN_URL` | tidak | URL tujuan kembali setelah bayar di halaman penyedia (opsional) |
